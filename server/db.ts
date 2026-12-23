@@ -1,9 +1,11 @@
+import {existsSync} from 'node:fs'
+if(existsSync('.env'))process.loadEnvFile()
 import mongoose from 'mongoose'
 import {createClient} from 'redis'
 import pino from 'pino'
 export const log=pino(), env=process.env
 export const db=(name:string)=>mongoose.connection.db!.collection<any>(name)
-export const cache=createClient({url:env.REDIS_URL,disableOfflineQueue:true})
+export const cache=createClient({RESP:2,url:env.REDIS_URL,disableOfflineQueue:true})
 cache.on('error',()=>log.warn('Redis unavailable'))
 export async function connect(){
  if(!env.JWT_SECRET||env.JWT_SECRET.length<32)throw Error('Set JWT_SECRET (32+ random characters)')
@@ -34,3 +36,5 @@ export async function limit(key:string,n:number,ms:number){
  const r=await db('limits').findOneAndUpdate({_id:key},[{$set:{times:{$filter:{input:{$ifNull:['$times',[]]},cond:{$gt:['$$this',now-ms]}}}}},{$set:{ok:{$lt:[{$size:'$times'},n]}}},{$set:{times:{$cond:['$ok',{$concatArrays:['$times',[now]]},'$times']}}}],{upsert:true,returnDocument:'after'})
  return r?.ok
 }
+
+

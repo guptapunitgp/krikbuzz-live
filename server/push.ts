@@ -1,4 +1,4 @@
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import {db,env} from './db'
 import {overs,rate} from './engine'
 import {modes} from '../packages/shared'
@@ -16,3 +16,4 @@ export async function notify(b:any){
  catch(e:any){if([404,410].includes(e.statusCode))await db('push').deleteOne({_id:p._id})}
  }
 }
+
