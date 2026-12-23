@@ -49,7 +49,7 @@ export async function hub(server:Server){
  const last=since(url.searchParams.get('since')??'0')
  if(url.pathname!=='/ws'||url.searchParams.get('matchId')!=='demo'||isNaN(last)||req.headers.origin&&req.headers.origin!==env.ORIGIN)return socket.destroy()
  wss.handleUpgrade(req,socket,head,ws=>{
- const p:Peer={ws,last,alive:true,queue:new Map()}
+ const p:Peer={ws,last,busy:false,alive:true,queue:new Map()}
  peers.add(p)
  ws.on('error',()=>ws.terminate()).on('close',()=>peers.delete(p)).on('pong',()=>p.alive=true).on('message',()=>ws.close(1008))
  void drain(p)
@@ -61,3 +61,4 @@ export async function hub(server:Server){
  const heartbeat=setInterval(()=>{for(const p of peers){if(!p.alive)p.ws.terminate();else{p.alive=false;p.ws.ping()}}},20000)
  return {peers,event,close(){clearInterval(recovery);clearInterval(heartbeat);for(const p of peers)p.ws.terminate();wss.close();if(sub.isOpen)sub.destroy()}}
 }
+
