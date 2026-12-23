@@ -1,0 +1,38 @@
+x-server: &server
+  build: .
+  env_file: .env
+  depends_on:
+    mongo: {condition: service_healthy}
+    redis: {condition: service_started}
+  restart: unless-stopped
+x-common: &common
+  MONGO_URI: mongodb://mongo:27017/krikbuzz?replicaSet=rs0
+  REDIS_URL: redis://redis:6379
+  PORT: 4100
+services:
+  mongo:
+    image: mongo:7
+    command: ["--replSet","rs0","--bind_ip_all"]
+    volumes: ["database:/data/db"]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'try { if (!rs.status().myState || rs.status().myState !== 1) quit(1) } catch(e) { rs.initiate({_id:\"rs0\",members:[{_id:0,host:\"mongo:27017\"}]}) }'"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+  api:
+    <<: *server
+    environment: {<<: *common, ROLE: api}
+    ports: ["127.0.0.1:4100:4100"]
+  second:
+    <<: *server
+    environment: {<<: *common, ROLE: api}
+    ports: ["127.0.0.1:4101:4100"]
+  simulator:
+    <<: *server
+    environment: {<<: *common, ROLE: sim}
+  ai:
+    <<: *server
+    environment: {<<: *common, ROLE: ai}
+volumes:
+  database: {}

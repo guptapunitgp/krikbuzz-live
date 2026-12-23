@@ -1,36 +1,90 @@
-import AdmZip from 'adm-zip'
-import {db,env,limit} from './db'
-export async function ingest(path:string){
- const zip=new AdmZip(path),cut=new Date()
- cut.setUTCFullYear(cut.getUTCFullYear()-1)
- const from=cut.toISOString().slice(0,10),today=new Date().toISOString().slice(0,10)
- const lines=zip.readAsText('README.txt').split('\n')
- const ids=new Set(lines.filter(l=>l.slice(0,10)>=from&&l.slice(0,10)<=today).map(l=>l.split(' - ')[4]+'.json'))
- let n=0
- for(const entry of zip.getEntries()){
- const file=entry.entryName
- if(!/^\d+\.json$/.test(file)||ids.size&&!ids.has(file))continue
- const {info,innings}=JSON.parse(entry.getData().toString())
- const date=info.dates[0]
- if(date<from||date>today)continue
- const series=info.event?.name||info.match_type,teams=info.teams,result=info.outcome.winner?'Winner: '+info.outcome.winner:info.outcome.result||'No result'
- const search=[series,date,...teams,...Object.values(info.players||{}).flat(),info.match_type,result,info.team_type].join(' ').toLowerCase()
- await db('archive').updateOne({file},{$set:{file,date,series,teams,result,format:info.match_type,search,innings}},{upsert:true})
- n++
- }
- return n
+import AdmZip from "adm-zip";
+import { db, env, limit } from "./db";
+export async function ingest(path: string) {
+  const zip = new AdmZip(path),
+    cut = new Date();
+  cut.setUTCFullYear(cut.getUTCFullYear() - 1);
+  const from = cut.toISOString().slice(0, 10),
+    today = new Date().toISOString().slice(0, 10);
+  const lines = zip.readAsText("README.txt").split("\n");
+  const ids = new Set(
+    lines
+      .filter((l) => l.slice(0, 10) >= from && l.slice(0, 10) <= today)
+      .map((l) => l.split(" - ")[4] + ".json"),
+  );
+  let n = 0;
+  for (const entry of zip.getEntries()) {
+    const file = entry.entryName;
+    if (!/^\d+\.json$/.test(file) || (ids.size && !ids.has(file))) continue;
+    const { info, innings } = JSON.parse(entry.getData().toString());
+    const date = info.dates[0];
+    if (date < from || date > today) continue;
+    const series = info.event?.name || info.match_type,
+      teams = info.teams,
+      result = info.outcome.winner
+        ? "Winner: " + info.outcome.winner
+        : info.outcome.result || "No result";
+    const search = [
+      series,
+      date,
+      ...teams,
+      ...Object.values(info.players || {}).flat(),
+      info.match_type,
+      result,
+      info.team_type,
+    ]
+      .join(" ")
+      .toLowerCase();
+    await db("archive").updateOne(
+      { file },
+      {
+        $set: {
+          file,
+          date,
+          series,
+          teams,
+          result,
+          format: info.match_type,
+          search,
+          innings,
+        },
+      },
+      { upsert: true },
+    );
+    n++;
+  }
+  return n;
 }
-export async function real(){
- if(!env.CRICKET_KEY||env.CRICKET_AUTHORIZED!=='true')return {status:'Provider unavailable'}
- const col=db('providers'),cached=await col.findOne({key:'real'})
- if(cached&&cached.next>Date.now())return cached
- if(!await limit('provider',1,900000))return cached||{status:'Provider unavailable'}
- try{
- const r=await fetch('https://api.cricapi.com/v1/currentMatches?offset=0&apikey='+encodeURIComponent(env.CRICKET_KEY),{signal:AbortSignal.timeout(5000)})
- const j:any=await r.json()
- if(j.status!=='success')throw Error()
- const snapshot={status:'Delayed provider snapshots',time:Date.now(),next:Date.now()+(j.data.length?900000:3600000),matches:j.data.map((m:any)=>({name:m.name,status:m.status,score:m.score,date:m.date}))}
- await col.updateOne({key:'real'},{$set:snapshot},{upsert:true})
- return snapshot
- }catch{return cached||{status:'Provider unavailable'}}
+export async function real() {
+  if (!env.CRICKET_KEY || env.CRICKET_AUTHORIZED !== "true")
+    return { status: "Provider unavailable" };
+  const col = db("providers"),
+    cached = await col.findOne({ key: "real" });
+  if (cached && cached.next > Date.now()) return cached;
+  if (!(await limit("provider", 1, 900000)))
+    return cached || { status: "Provider unavailable" };
+  try {
+    const r = await fetch(
+      "https://api.cricapi.com/v1/currentMatches?offset=0&apikey=" +
+        encodeURIComponent(env.CRICKET_KEY),
+      { signal: AbortSignal.timeout(5000) },
+    );
+    const j: any = await r.json();
+    if (j.status !== "success") throw Error();
+    const snapshot = {
+      status: "Delayed provider snapshots",
+      time: Date.now(),
+      next: Date.now() + (j.data.length ? 900000 : 3600000),
+      matches: j.data.map((m: any) => ({
+        name: m.name,
+        status: m.status,
+        score: m.score,
+        date: m.date,
+      })),
+    };
+    await col.updateOne({ key: "real" }, { $set: snapshot }, { upsert: true });
+    return snapshot;
+  } catch {
+    return cached || { status: "Provider unavailable" };
+  }
 }

@@ -1,87 +1,245 @@
-import express from 'express'
-import cors from 'cors'
-import helmet from 'helmet'
-import {z} from 'zod'
-import {accounts,auth,admin} from './auth'
-import {db,env,cache,limit,publish,log} from './db'
-import {board,predict,current,tick} from './match'
-import {since} from './hub'
-import {answer,moderate} from './ai'
-import {subscription,notify} from './push'
-import {real} from './archive'
-import mongoose from 'mongoose'
-import {resolve} from 'node:path'
-export function api(count=()=>0,check=moderate){
- const app=express(),base='/api/matches/demo'
- app.use(cors({origin:env.ORIGIN}),helmet({strictTransportSecurity:env.ORIGIN?.startsWith('https:')?undefined:false,contentSecurityPolicy:{directives:{'upgrade-insecure-requests':null}}}),express.json({limit:'12kb'}))
- accounts(app)
- app.get('/api/health',(_,res)=>res.json({status:'ok'}))
- app.get('/api/matches',async(_,res)=>{
- const r=await current()
- res.json([{id:'demo',name:'India vs Australia',simulated:true,seq:r!.seq,score:r!.score}])
- })
- app.get(base+'/balls',async(req,res)=>{
- const n=since(req.query.since??'0')
- if(isNaN(n))return res.sendStatus(400)
- const high=(await current())!.seq
- res.type('json').write('{"balls":[')
- let first=true
- for await(const b of db('balls').find({matchId:'demo',seq:{$gt:n,$lte:high}}).sort({seq:1})){
- if(res.destroyed)break
- if(!res.write((first?'':',')+JSON.stringify(b)))await new Promise<void>(done=>{res.once('drain',done)})
- first=false
- }
- res.end(']}')
- })
- app.get(base+'/recent',async(_,res)=>res.json((await db('balls').find({matchId:'demo'}).sort({seq:-1}).limit(48).toArray()).reverse()))
- app.get(base+'/summaries',async(_,res)=>res.json(await db('balls').find({'score.done':true}).sort({seq:-1}).limit(4).toArray()))
- app.get(base+'/leaderboard',async(_,res)=>res.json(await board()))
- app.get(base+'/predictions',auth,async(_,res)=>res.json(await db('picks').find({user:res.locals.user.id}).sort({_id:-1}).limit(100).toArray()))
- app.post(base+'/predictions',auth,async(req,res)=>res.json(await predict(res.locals.user,req.body)))
- app.post(base+'/simulate',auth,admin,async(_,res)=>{const b=await tick(true);void notify(b);res.json(b)})
- app.get(base+'/chat',async(_,res)=>res.json(await db('chat').find({matchId:'demo'}).sort({time:-1}).limit(80).toArray()))
- app.post(base+'/chat',auth,async(req,res)=>{
- const text=z.string().trim().min(1).max(280).parse(req.body?.text),u=res.locals.user
- if(!await limit('chat:'+u.id,5,10000))return res.sendStatus(429)
- const safe=await check(text)
- await db('moderation').insertOne({safe,time:Date.now()})
- if(!safe)return res.status(422).json({error:'Message rejected'})
- const msg={type:'chat',matchId:'demo',text,time:Date.now(),name:u.name}
- await db('chat').insertOne(msg)
- await publish(msg)
- res.json(msg)
- })
- app.post(base+'/ask',auth,async(req,res)=>{
- if(!await limit('ask:'+res.locals.user.id,10,60000))return res.sendStatus(429)
- const question=z.string().trim().min(1).max(240).parse(req.body?.question)
- const b=await db('balls').findOne({matchId:'demo'},{sort:{seq:-1}})
- res.set('X-Match-Source','demo/'+b?.cycle+'/'+b?.innings+'/'+b?.seq).json({answer:await answer(question,b)})
- })
- app.get('/api/archive',async(req,res)=>{
- const q=z.string().max(80).parse(req.query.q??'').toLowerCase().replace(/[^\p{L}\p{N} -]/gu,'')
- const page=z.coerce.number().int().min(0).max(10000).parse(req.query.page??0)
- res.json(await db('archive').find(q?{search:{$regex:q}}:{},{projection:{innings:0,search:0}}).sort({date:-1,file:1}).skip(page*15).limit(15).toArray())
- })
- app.get('/api/archive/:file',async(req,res)=>res.json(await db('archive').findOne({file:req.params.file})))
- app.get('/api/provider',async(_,res)=>res.json(await real()))
- app.get('/api/vapid',(_,res)=>res.json({key:env.VAPID_PUBLIC||null}))
- app.post('/api/push',auth,async(req,res)=>{
- const p=subscription.parse(req.body)
- await db('push').updateOne({endpoint:p.endpoint,user:res.locals.user.id},{$set:p},{upsert:true})
- res.sendStatus(204)
- })
- app.delete('/api/push',auth,async(req,res)=>{await db('push').deleteOne({user:res.locals.user.id,endpoint:z.string().parse(req.body?.endpoint)});res.sendStatus(204)})
- app.get('/api/admin',auth,admin,async(_,res)=>res.json({connections:count(),redis:cache.isReady,queue:await db('jobs').countDocuments(),ai:!!(env.GEMINI_API_KEY||env.OLLAMA_MODEL),mongo:'connected',seq:(await current())!.seq,moderation:await db('moderation').aggregate([{$group:{_id:'$safe',count:{$sum:1}}}]).toArray(),archive:await db('archive').estimatedDocumentCount(),provider:(await real()).status}))
- app.delete('/api/admin/chat/:id',auth,admin,async(req,res)=>{await db('chat').deleteOne({_id:new mongoose.Types.ObjectId(z.string().regex(/^[a-f0-9]{24}$/).parse(req.params.id))});res.sendStatus(204)})
- app.use('/api',(_,res)=>res.sendStatus(404))
- app.use(express.static('client/dist'))
- app.get('/{*path}',(_,res)=>res.sendFile(resolve('client/dist/index.html')))
- app.use(((e:any,_req,res,_next)=>{
- if(res.headersSent)return res.destroy()
- const status=e.code===11000?409:e instanceof z.ZodError?400:e.status||500
- if(status===500)log.error({kind:e.name},'Request failed')
- res.status(status).json({error:e.code===11000?'Already registered or prediction entered':status===503?'AI unavailable. Try again later.':status===409?e.message:status===400?'Invalid input':'Request failed'})
- }) as express.ErrorRequestHandler)
- return app
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import { z } from "zod";
+import { accounts, auth, admin } from "./auth";
+import { db, env, cache, limit, publish, log } from "./db";
+import { board, predict, current, tick } from "./match";
+import { since } from "./hub";
+import { answer, moderate } from "./ai";
+import { subscription, notify } from "./push";
+import { real } from "./archive";
+import mongoose from "mongoose";
+import { resolve } from "node:path";
+export function api(count = () => 0, check = moderate) {
+  const app = express(),
+    base = "/api/matches/demo";
+  app.use(
+    cors({ origin: env.ORIGIN }),
+    helmet({
+      strictTransportSecurity: env.ORIGIN?.startsWith("https:")
+        ? undefined
+        : false,
+      contentSecurityPolicy: {
+        directives: { "upgrade-insecure-requests": null },
+      },
+    }),
+    express.json({ limit: "12kb" }),
+  );
+  accounts(app);
+  app.get("/api/health", (_, res) => res.json({ status: "ok" }));
+  app.get("/api/matches", async (_, res) => {
+    const r = await current();
+    res.json([
+      {
+        id: "demo",
+        name: "India vs Australia",
+        simulated: true,
+        seq: r!.seq,
+        score: r!.score,
+      },
+    ]);
+  });
+  app.get(base + "/balls", async (req, res) => {
+    const n = since(req.query.since ?? "0");
+    if (isNaN(n)) return res.sendStatus(400);
+    const high = (await current())!.seq;
+    res.type("json").write('{"balls":[');
+    let first = true;
+    for await (const b of db("balls")
+      .find({ matchId: "demo", seq: { $gt: n, $lte: high } })
+      .sort({ seq: 1 })) {
+      if (res.destroyed) break;
+      if (!res.write((first ? "" : ",") + JSON.stringify(b)))
+        await new Promise<void>((done) => {
+          res.once("drain", done);
+        });
+      first = false;
+    }
+    res.end("]}");
+  });
+  app.get(base + "/recent", async (_, res) =>
+    res.json(
+      (
+        await db("balls")
+          .find({ matchId: "demo" })
+          .sort({ seq: -1 })
+          .limit(48)
+          .toArray()
+      ).reverse(),
+    ),
+  );
+  app.get(base + "/summaries", async (_, res) =>
+    res.json(
+      await db("balls")
+        .find({ "score.done": true })
+        .sort({ seq: -1 })
+        .limit(4)
+        .toArray(),
+    ),
+  );
+  app.get(base + "/leaderboard", async (_, res) => res.json(await board()));
+  app.get(base + "/predictions", auth, async (_, res) =>
+    res.json(
+      await db("picks")
+        .find({ user: res.locals.user.id })
+        .sort({ _id: -1 })
+        .limit(100)
+        .toArray(),
+    ),
+  );
+  app.post(base + "/predictions", auth, async (req, res) =>
+    res.json(await predict(res.locals.user, req.body)),
+  );
+  app.post(base + "/simulate", auth, admin, async (_, res) => {
+    const b = await tick(true);
+    void notify(b);
+    res.json(b);
+  });
+  app.get(base + "/chat", async (_, res) =>
+    res.json(
+      await db("chat")
+        .find({ matchId: "demo" })
+        .sort({ time: -1 })
+        .limit(80)
+        .toArray(),
+    ),
+  );
+  app.post(base + "/chat", auth, async (req, res) => {
+    const text = z.string().trim().min(1).max(280).parse(req.body?.text),
+      u = res.locals.user;
+    if (!(await limit("chat:" + u.id, 5, 10000))) return res.sendStatus(429);
+    const safe = await check(text);
+    await db("moderation").insertOne({ safe, time: Date.now() });
+    if (!safe) return res.status(422).json({ error: "Message rejected" });
+    const msg = {
+      type: "chat",
+      matchId: "demo",
+      text,
+      time: Date.now(),
+      name: u.name,
+    };
+    await db("chat").insertOne(msg);
+    await publish(msg);
+    res.json(msg);
+  });
+  app.post(base + "/ask", auth, async (req, res) => {
+    if (!(await limit("ask:" + res.locals.user.id, 10, 60000)))
+      return res.sendStatus(429);
+    const question = z
+      .string()
+      .trim()
+      .min(1)
+      .max(240)
+      .parse(req.body?.question);
+    const b = await db("balls").findOne(
+      { matchId: "demo" },
+      { sort: { seq: -1 } },
+    );
+    res
+      .set(
+        "X-Match-Source",
+        "demo/" + b?.cycle + "/" + b?.innings + "/" + b?.seq,
+      )
+      .json({ answer: await answer(question, b) });
+  });
+  app.get("/api/archive", async (req, res) => {
+    const q = z
+      .string()
+      .max(80)
+      .parse(req.query.q ?? "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N} -]/gu, "");
+    const page = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(10000)
+      .parse(req.query.page ?? 0);
+    res.json(
+      await db("archive")
+        .find(q ? { search: { $regex: q } } : {}, {
+          projection: { innings: 0, search: 0 },
+        })
+        .sort({ date: -1, file: 1 })
+        .skip(page * 15)
+        .limit(15)
+        .toArray(),
+    );
+  });
+  app.get("/api/archive/:file", async (req, res) =>
+    res.json(await db("archive").findOne({ file: req.params.file })),
+  );
+  app.get("/api/provider", async (_, res) => res.json(await real()));
+  app.get("/api/vapid", (_, res) =>
+    res.json({ key: env.VAPID_PUBLIC || null }),
+  );
+  app.post("/api/push", auth, async (req, res) => {
+    const p = subscription.parse(req.body);
+    await db("push").updateOne(
+      { endpoint: p.endpoint, user: res.locals.user.id },
+      { $set: p },
+      { upsert: true },
+    );
+    res.sendStatus(204);
+  });
+  app.delete("/api/push", auth, async (req, res) => {
+    await db("push").deleteOne({
+      user: res.locals.user.id,
+      endpoint: z.string().parse(req.body?.endpoint),
+    });
+    res.sendStatus(204);
+  });
+  app.get("/api/admin", auth, admin, async (_, res) =>
+    res.json({
+      connections: count(),
+      redis: cache.isReady,
+      queue: await db("jobs").countDocuments(),
+      ai: !!(env.GEMINI_API_KEY || env.OLLAMA_MODEL),
+      mongo: "connected",
+      seq: (await current())!.seq,
+      moderation: await db("moderation")
+        .aggregate([{ $group: { _id: "$safe", count: { $sum: 1 } } }])
+        .toArray(),
+      archive: await db("archive").estimatedDocumentCount(),
+      provider: (await real()).status,
+    }),
+  );
+  app.delete("/api/admin/chat/:id", auth, admin, async (req, res) => {
+    await db("chat").deleteOne({
+      _id: new mongoose.Types.ObjectId(
+        z
+          .string()
+          .regex(/^[a-f0-9]{24}$/)
+          .parse(req.params.id),
+      ),
+    });
+    res.sendStatus(204);
+  });
+  app.use("/api", (_, res) => res.sendStatus(404));
+  app.use(express.static("client/dist"));
+  app.get("/{*path}", (_, res) =>
+    res.sendFile(resolve("client/dist/index.html")),
+  );
+  app.use(((e: any, _req, res, _next) => {
+    if (res.headersSent) return res.destroy();
+    const status =
+      e.code === 11000 ? 409 : e instanceof z.ZodError ? 400 : e.status || 500;
+    if (status === 500) log.error({ kind: e.name }, "Request failed");
+    res
+      .status(status)
+      .json({
+        error:
+          e.code === 11000
+            ? "Already registered or prediction entered"
+            : status === 503
+              ? "AI unavailable. Try again later."
+              : status === 409
+                ? e.message
+                : status === 400
+                  ? "Invalid input"
+                  : "Request failed",
+      });
+  }) as express.ErrorRequestHandler);
+  return app;
 }
-

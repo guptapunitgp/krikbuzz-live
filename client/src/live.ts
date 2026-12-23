@@ -1,36 +1,89 @@
-import {useState,useEffect} from 'react'
-import {get,set} from 'idb-keyval'
-export async function api(path:string,data?:any,method=data?'POST':'GET'){
- const r=await fetch('/api/'+(path.startsWith('/')?'matches/demo':'')+path,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.token||'')},body:JSON.stringify(data)})
- const j=await r.json().catch(()=>null)
- if(!r.ok)throw Error(j?.error||r.statusText)
- return j
+import { useState, useEffect } from "react";
+import { get, set } from "idb-keyval";
+export async function api(
+  path: string,
+  data?: any,
+  method = data ? "POST" : "GET",
+) {
+  const r = await fetch(
+    "/api/" + (path.startsWith("/") ? "matches/demo" : "") + path,
+    {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + (localStorage.token || ""),
+      },
+      body: JSON.stringify(data),
+    },
+  );
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw Error(j?.error || r.statusText);
+  return j;
 }
-export function useLive(){
- const [balls,update]=useState<any[]>([]),[status,statusSet]=useState('Connecting'),[signal,bump]=useState(0)
- useEffect(()=>{
- let rows:any[]=[],delay=500,ws:WebSocket,timer:number
- function save(){rows=rows.slice(-48);update([...rows]);void set('balls',rows)}
- async function connect(){
- statusSet(navigator.onLine?'Connecting':'Offline')
- if(!rows.length)try{rows=await api('/recent');save()}catch{}
- ws=new WebSocket(location.origin.replace('http','ws')+'/ws?matchId=demo&since='+(rows.at(-1)?.seq||0))
- ws.onopen=()=>{delay=500;statusSet('Connected')}
- ws.onmessage=e=>{
- const b=JSON.parse(e.data)
- if(b.type==='ball'){
- const last=rows.at(-1)?.seq||0
- if(b.seq<=last)return
- if(b.seq!==last+1)return ws.close()
- rows.push(b);save()
- }else if(b.type==='commentary'){rows=rows.map(x=>x.seq===b.seq?{...x,...b,type:'ball'}:x);save()}
- else bump(x=>x+1)
- }
- ws.onclose=()=>{statusSet(navigator.onLine?'Reconnecting':'Offline');timer=window.setTimeout(connect,delay+Math.random()*400);delay=Math.min(15000,delay*2)}
- }
- get('balls').then(x=>{rows=x||[];update(rows);connect()})
- window.onoffline=()=>{statusSet('Offline');ws?.close()}
- window.ononline=()=>{clearTimeout(timer);if(!ws||ws.readyState===3)connect()}
- },[])
- return {balls,status,signal}
+export function useLive() {
+  const [balls, update] = useState<any[]>([]),
+    [status, statusSet] = useState("Connecting"),
+    [signal, bump] = useState(0);
+  useEffect(() => {
+    let rows: any[] = [],
+      delay = 500,
+      ws: WebSocket,
+      timer: number;
+    function save() {
+      rows = rows.slice(-48);
+      update([...rows]);
+      void set("balls", rows);
+    }
+    async function connect() {
+      statusSet(navigator.onLine ? "Connecting" : "Offline");
+      if (!rows.length)
+        try {
+          rows = await api("/recent");
+          save();
+        } catch {}
+      ws = new WebSocket(
+        location.origin.replace("http", "ws") +
+          "/ws?matchId=demo&since=" +
+          (rows.at(-1)?.seq || 0),
+      );
+      ws.onopen = () => {
+        delay = 500;
+        statusSet("Connected");
+      };
+      ws.onmessage = (e) => {
+        const b = JSON.parse(e.data);
+        if (b.type === "ball") {
+          const last = rows.at(-1)?.seq || 0;
+          if (b.seq <= last) return;
+          if (b.seq !== last + 1) return ws.close();
+          rows.push(b);
+          save();
+        } else if (b.type === "commentary") {
+          rows = rows.map((x) =>
+            x.seq === b.seq ? { ...x, ...b, type: "ball" } : x,
+          );
+          save();
+        } else bump((x) => x + 1);
+      };
+      ws.onclose = () => {
+        statusSet(navigator.onLine ? "Reconnecting" : "Offline");
+        timer = window.setTimeout(connect, delay + Math.random() * 400);
+        delay = Math.min(15000, delay * 2);
+      };
+    }
+    get("balls").then((x) => {
+      rows = x || [];
+      update(rows);
+      connect();
+    });
+    window.onoffline = () => {
+      statusSet("Offline");
+      ws?.close();
+    };
+    window.ononline = () => {
+      clearTimeout(timer);
+      if (!ws || ws.readyState === 3) connect();
+    };
+  }, []);
+  return { balls, status, signal };
 }

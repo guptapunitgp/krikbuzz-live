@@ -1,40 +1,90 @@
-import {existsSync} from 'node:fs'
-if(existsSync('.env'))process.loadEnvFile()
-import mongoose from 'mongoose'
-import {createClient} from 'redis'
-import pino from 'pino'
-export const log=pino(), env=process.env
-export const db=(name:string)=>mongoose.connection.db!.collection<any>(name)
-export const cache=createClient({RESP:2,url:env.REDIS_URL,disableOfflineQueue:true})
-cache.on('error',()=>log.warn('Redis unavailable'))
-export async function connect(){
- if(!env.JWT_SECRET||env.JWT_SECRET.length<32)throw Error('Set JWT_SECRET (32+ random characters)')
- await mongoose.connect(env.MONGO_URI!)
- const indexes:Record<string,string>={
- users:'email',balls:'matchId seq',picks:'matchId cycle innings over user',jobs:'seq',push:'endpoint',archive:'file'}
- for(const [table,fields] of Object.entries(indexes))await db(table).createIndex(Object.fromEntries(fields.split(' ').map(x=>[x,1 as const])),{unique:true})
- await db('picks').createIndex({matchId:1,user:1,points:1})
- await db('chat').createIndex({matchId:1,time:-1})
- await db('jobs').createIndex({due:1})
- await db('archive').createIndex({date:-1,series:1})
- await db('state').updateOne({key:'demo'},{$setOnInsert:{seq:0,due:0}},{upsert:true})
- if(env.REDIS_URL)void cache.connect().catch(()=>log.warn('Redis startup failed'))
+import { existsSync } from "node:fs";
+if (existsSync(".env")) process.loadEnvFile();
+import mongoose from "mongoose";
+import { createClient } from "redis";
+import pino from "pino";
+export const log = pino(),
+  env = process.env;
+export const db = (name: string) =>
+  mongoose.connection.db!.collection<any>(name);
+export const cache = createClient({
+  RESP: 2,
+  url: env.REDIS_URL,
+  disableOfflineQueue: true,
+});
+cache.on("error", () => log.warn("Redis unavailable"));
+export async function connect() {
+  if (!env.JWT_SECRET || env.JWT_SECRET.length < 32)
+    throw Error("Set JWT_SECRET (32+ random characters)");
+  await mongoose.connect(env.MONGO_URI!);
+  const indexes: Record<string, string> = {
+    users: "email",
+    balls: "matchId seq",
+    picks: "matchId cycle innings over user",
+    jobs: "seq",
+    push: "endpoint",
+    archive: "file",
+  };
+  for (const [table, fields] of Object.entries(indexes))
+    await db(table).createIndex(
+      Object.fromEntries(fields.split(" ").map((x) => [x, 1 as const])),
+      { unique: true },
+    );
+  await db("picks").createIndex({ matchId: 1, user: 1, points: 1 });
+  await db("chat").createIndex({ matchId: 1, time: -1 });
+  await db("jobs").createIndex({ due: 1 });
+  await db("archive").createIndex({ date: -1, series: 1 });
+  await db("state").updateOne(
+    { key: "demo" },
+    { $setOnInsert: { seq: 0, due: 0 } },
+    { upsert: true },
+  );
+  if (env.REDIS_URL)
+    void cache.connect().catch(() => log.warn("Redis startup failed"));
 }
-export async function publish(event:any){
- if(cache.isReady)await cache.publish('krikbuzz',JSON.stringify(event)).catch(()=>log.warn('Publish failed'))
+export async function publish(event: any) {
+  if (cache.isReady)
+    await cache
+      .publish("krikbuzz", JSON.stringify(event))
+      .catch(() => log.warn("Publish failed"));
 }
-export async function limit(key:string,n:number,ms:number){
- if(cache.isReady)return !!await cache.eval(`local t=redis.call('TIME')
+export async function limit(key: string, n: number, ms: number) {
+  if (cache.isReady)
+    return !!(await cache.eval(
+      `local t=redis.call('TIME')
  local now=t[1]*1000+math.floor(t[2]/1000)
  redis.call('ZREMRANGEBYSCORE',KEYS[1],'-inf',now-ARGV[1])
  if redis.call('ZCARD',KEYS[1])>=tonumber(ARGV[2]) then return 0 end
  redis.call('ZADD',KEYS[1],now,ARGV[3])
  redis.call('PEXPIRE',KEYS[1],ARGV[1])
- return 1`,{keys:[key],arguments:[String(ms),String(n),crypto.randomUUID()]})
- if(env.REDIS_URL)return false
- const now=Date.now()
- const r=await db('limits').findOneAndUpdate({_id:key},[{$set:{times:{$filter:{input:{$ifNull:['$times',[]]},cond:{$gt:['$$this',now-ms]}}}}},{$set:{ok:{$lt:[{$size:'$times'},n]}}},{$set:{times:{$cond:['$ok',{$concatArrays:['$times',[now]]},'$times']}}}],{upsert:true,returnDocument:'after'})
- return r?.ok
+ return 1`,
+      { keys: [key], arguments: [String(ms), String(n), crypto.randomUUID()] },
+    ));
+  if (env.REDIS_URL) return false;
+  const now = Date.now();
+  const r = await db("limits").findOneAndUpdate(
+    { _id: key },
+    [
+      {
+        $set: {
+          times: {
+            $filter: {
+              input: { $ifNull: ["$times", []] },
+              cond: { $gt: ["$$this", now - ms] },
+            },
+          },
+        },
+      },
+      { $set: { ok: { $lt: [{ $size: "$times" }, n] } } },
+      {
+        $set: {
+          times: {
+            $cond: ["$ok", { $concatArrays: ["$times", [now]] }, "$times"],
+          },
+        },
+      },
+    ],
+    { upsert: true, returnDocument: "after" },
+  );
+  return r?.ok;
 }
-
-

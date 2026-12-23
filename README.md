@@ -1,0 +1,33 @@
+# Krikbuzz Live
+
+Every Ball. Every Language. Every Fan.
+
+**Local hackathon build, incomplete for production.** No paid service was purchased. The demo is synthetic. All historical data comes from [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Coverage depends on released files.
+
+## Start
+
+Use Node 24. In PowerShell from the project root run `npm ci`, then `npm run build`. If these servers are already running open http://localhost:4100 directly.
+
+For local development start `node scripts/local.mjs` in one terminal. It starts a persistent single-member Mongo replica in .local/mongo and creates .env only if absent. Set MONGOMS_SYSTEM_BINARY to an existing mongod 7 executable if download is blocked. An optional Windows redis-server.exe in .local/redis starts on loopback 16381. Use maintained Redis 7 for deployment. Without REDIS_URL the single-process mode uses Mongo for rate limits and polling for secondary events. In a second terminal run `npm run dev`. To add the second server in another PowerShell window use `$env:ROLE='api'; $env:PORT=4101; npm run dev`. Use shared Redis for this test.
+
+Alternatively create .env from .env.example with a random JWT_SECRET of at least 32 characters and ORIGIN=http://localhost:4100. Run `docker compose up --build`. Compose supplies MONGO_URI and REDIS_URL, two API nodes, simulator, AI worker and internal data services. Ports bind to loopback. Config validated only. Use separate ports or stop local services before Compose. No automatic public deployment. [Render free service sleep](https://render.com/docs/free) precludes guaranteeing a continuous demo. A persistent self-hosted computer with existing connectivity, TLS reverse proxy, WebSocket upgrade support and matching HTTPS ORIGIN is an option. No verified free public always-on host or public URL.
+
+## Accounts and demo
+
+Watch without login. Use Sign in → Create account with a unique email and 8+ character password. For a new administrator set ADMIN_EMAIL and ADMIN_PASSWORD privately, run `node --import tsx server/main.ts --seed` once and remove the seed variables. No shared credentials. Public registration ignores roles.
+
+Show the simulated score and six recent balls. Submit next-over runs, then check history and leaderboard once the over closes. Ask “Who is the top scorer?” in the current innings. Disconnect the browser, reload offline, then reconnect. Search Archive for Indian Premier League, open a match, expand its scorecard and play the timeline. Store links open original merchants in separate tabs. No orders, fees, prices or payments are handled here.
+
+## Configuration
+
+- JWT_SECRET, MONGO_URI (replica), ORIGIN and optional REDIS_URL. PORT defaults to 4100. ROLE is all, api, sim or ai. FORMAT=ODI switches new matches to 50 overs.
+- GEMINI_API_KEY and GEMINI_MODEL for an eligible unbilled [Google model](https://ai.google.dev/gemini-api/docs/pricing). Verify availability first. AI_DAILY_LIMIT defaults to 15 attempted calls, shared across features. Never enable billing. OLLAMA_MODEL optionally points to an installed model on localhost:11434. No model is bundled. Restart after configuration. With no provider, moderation fails closed, commentary is a score template and Ask uses limited English patterns. Queue growth at demo speed exceeds that default quota.
+- Generate keys with `npx web-push generate-vapid-keys` privately. Set VAPID_PUBLIC, VAPID_PRIVATE and VAPID_CONTACT (mailto address). Sign in on HTTPS or localhost and opt in under Alerts. Off unsubscribes. Wickets, milestones, end of over, result, periodic and combined modes use a replaceable notification. Delivery and lock-screen visibility depend on device policy. [Apple Web Push](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) requires a supported environment. No native Live Activities or Android foreground service.
+- CRICKET_KEY and CRICKET_AUTHORIZED=true only after independently securing redistribution rights. [CricketData pricing](https://cricketdata.org/pricing/) advertises 100 free hits/day. The adapter requests at most one snapshot every 15 minutes in normal operation. Entitlements, ball-by-ball access and coverage are unverified. No external scores are supplied by default.
+- Download all_json.zip from Cricsheet into .local and run `npx tsx scripts/import.ts .local/all.zip`. The local import contained 2,779 matches from the trailing year. Data and downloaded binaries are excluded from Git. Use trusted files only. Back up Mongo separately.
+
+## Files and verification
+
+Run `git ls-files` for the complete tracked tree. client/src contains the React interface, styles and reconnect hook. client/public contains the icon and notification handler. packages/shared holds types and validation. server contains api, auth, db, engine, match, hub, ai, push, archive, main and match.test. scripts handles local startup, import and browser checks. load-tests/run.ts is the native ws load harness. Dockerfile and docker-compose.yml define deployment.
+
+Run `npm run test` against the loopback replica with an unbilled test configuration. Tests create and drop a unique temporary database. Run `npm run load` with both servers running, then `node scripts/browser.mjs` with Chrome installed and archive populated. Run `npm audit` and `docker compose config --quiet`. See [engineering and evaluation report](REPORT.md).
