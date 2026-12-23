@@ -2,10 +2,10 @@
 
 ## Local measurements
 
-- TypeScript and Vite production build passed. Vitest 4/4 groups passed, including Supertest against Mongo transactions and Redis, auth, simulation, predictions, chat limits, replay and grounded facts. Chat acceptance and AI highlight selection used injected test functions. No live model verification.
-- Two API processes on localhost, 25 sockets each. Starting after seq 18, 50 clients each checked six consecutive sequence numbers. 300 receipts, ten timed disconnects and catch-ups, zero observed gaps or duplicates. Maximum live latency 28 ms measured from the server timestamp before insert to the client callback on the same machine, excluding the first receipt after each reconnect. Maximum interval 2,543 ms. Earlier run while Redis was unavailable used Mongo recovery and measured 333 ms and 2,560 ms. Neither is a WAN benchmark. No prolonged soak or controlled midstream Redis failover test.
-- Chrome Playwright dashboard width checks and axe scans passed at 375 and 1280 px with zero reported violations after fixing the mobile navigation. Archive replay and offline score reload passed. Other pages and assistive technologies need manual verification.
-- npm audit reported zero known vulnerabilities. No penetration test. Docker Compose configuration parsed. Docker runtime unavailable.
+- TypeScript and Vite production build passed. Vitest 5/5 groups passed, including Supertest against Mongo transactions and Redis, auth, simulation, predictions, chat limits, replay and grounded facts. Chat acceptance and AI highlight selection used injected test functions. No live model verification.
+- Two API processes on localhost, 25 sockets each. Starting after seq 18, 50 clients each checked six consecutive sequence numbers. 300 receipts, ten timed disconnects and catch-ups, zero observed gaps or duplicates. Maximum live latency 28 ms measured from the server timestamp before insert to the client callback on the same machine, excluding the first receipt after each reconnect. Maximum interval 2,543 ms. Earlier run while Redis was unavailable used Mongo recovery and measured 333 ms and 2,560 ms. Neither is a WAN benchmark. No prolonged soak test. A subsequent native run measured 65 ms maximum latency and 2526 ms maximum interval.
+- Chrome and Edge Playwright with emulated touch, dashboard width checks and axe scans passed at 375 and 1280 px with zero reported violations after fixing the mobile navigation. Archive replay and offline score reload passed. Other pages and assistive technologies need manual verification.
+- npm audit reported zero known vulnerabilities. No penetration test. Docker Compose configuration parsed. Docker runtime verified on an isolated stack.
 
 ## Compliance
 
@@ -16,9 +16,9 @@
 |M3|Implemented and verified|Local ordered fan-out and reconnect above. Slow clients and reconnect storms need stress tests.|
 |M4|Implemented and verified|Basic lock, duplicate handling, points and leaderboard. No exhaustive concurrent submission tests.|
 |M5|Implemented but awaiting credentials|Storage and limiter tested with injected moderation. Real chat cannot accept messages without a moderation provider.|
-|M6|Implemented with platform limitations|Deterministic stats and durable jobs. Model chooses constrained lines and fact keys. Live Gemini, local fallback, multilingual output and quota exhaustion unverified. No batching.|
+|M6|Implemented with platform limitations|Deterministic stats and durable jobs. Model chooses constrained lines and fact keys. Live Gemini, local fallback, multilingual output and quota exhaustion unverified. Batches up to eight jobs with sequence validation. Worker stops near 60% of the configured daily request budget to reserve capacity for interactive features.|
 |M7|Implemented with platform limitations|Responsive panel navigation, accessible controls, replay, stats and themes. No separate routes for every page, full fixture catalogue or complete admin console.|
-|G1|Implemented and verified|Two local nodes, shared Redis and Mongo, transaction-based simulator fencing. Compose and full outage testing pending.|
+|G1|Implemented and verified|Two local nodes, shared Redis and Mongo, transaction-based simulator fencing. Compose and a Redis interruption tested locally.|
 |G2|Implemented but awaiting credentials|Three unique fact selections tested with mocked output only.|
 |Wicket push|Implemented but awaiting credentials|VAPID transport and subscription UI. No device delivery test or separate team filtering.|
 |Offline|Implemented and verified|Dashboard shell and cached recent score tested. Archive caching is limited to previously fetched queries and records. Installability across devices unverified.|
@@ -27,7 +27,7 @@
 |Real matches|Implemented but awaiting credentials|Snapshot adapter gated on authorization. No verified live feed.|
 |Native companion, advanced highlights, public deployment|Not implemented|No native builds, automated turning-point analysis or verified public host.|
 
-The stack uses a single npm package, native Mongo collections through Mongoose, React state, CSS and native meters to keep the local build small. Several requested UI libraries and the exact folder structure were omitted. The ws harness substitutes for k6. Low-data preference currently shortens the visible feed only. Regional selection applies to available commentary, with English fallback. Translation meaning is not independently verified. No claim of complete hackathon compliance.
+The stack uses a single npm package, native Mongo collections through Mongoose, React state, CSS and native meters to keep the local build small. Several requested UI libraries and the exact folder structure were omitted. The ws harness substitutes for k6. Low-data preference reduces initial recent history and visible feed to six balls. Replays remain complete. Regional selection applies to available commentary, with English fallback. Translation meaning is not independently verified. No claim of complete hackathon compliance.
 
 ## API and persistence
 
@@ -42,3 +42,12 @@ The worker leases one job at a time, validates line indexes and summary keys and
 ## Capacity
 
 At 34,560 balls/day and an assumed 2 KiB per snapshot, raw deliveries alone consume about 67.5 MiB/day plus indexes, jobs and replicas. Monitor disk and quotas. No automatic history deletion. At 100,000 fans, 2 KiB every 2.5 seconds implies roughly 82 MB/s or 655 Mb/s before transport, chat and replay. Socket memory, outbound bandwidth and reconnect bursts are immediate risks. Partition rooms across horizontally scaled gateways behind an upgrade-aware balancer, encode once per room, cache recent replay ranges, stagger retries and bound buffers. Separate chat, shared limits, durable outbox and AI workers. Batch AI work and provision storage before scaling. No 100,000-client test was attempted.
+
+
+## Additional local deployment verification
+
+The isolated Compose project krikbuzzcheck ran MongoDB 7, Redis 7, two API processes, a simulator and an AI worker on localhost ports 4200 and 4201. On this stack scripts/resilience.mjs created two test-only accounts, submitted separate predictions, stopped and started Redis and observed six consecutive deliveries. After restarting both API services and the simulator, the original sessions, language preference, both predictions and ordered replay from sequence 17 through 24 were verified. These test accounts are separate from the user-facing database. The next load run started after sequence 24 and checked 300 receipts with ten reconnects, maximum live latency 71 ms and maximum generation interval 2590 ms. This was a local Docker deployment only.
+
+To reproduce use a disposable environment with external integrations disabled. Set COMPOSE_PROJECT_NAME=krikbuzzcheck, PRIMARY_PORT=4200, SECONDARY_PORT=4201, APP_ORIGIN=http://localhost:4200 and URLS=http://localhost:4200,http://localhost:4201. Build api, start the stack, wait for the first delivery, then run node scripts/resilience.mjs and npm run load. The resilience test interrupts the test stack. Never use it against a shared deployment.
+
+Chrome and Edge checked both widths, historical replay, missing provider and read-only chat states and offline reload. No physical mobile testing or push receipt verification. Both hosting CLIs rejected the locally saved authentication. No public URL was provisioned. No paid resources were enabled. The Gemini test script requires explicit unbilled project confirmation. The API key alone does not enable generation. Never paste API secrets into chat.

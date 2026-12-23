@@ -15,7 +15,7 @@ import { api } from "./api";
 import { cache, db, connect, env } from "./db";
 import { tick } from "./match";
 import { register } from "./auth";
-import { describe, moderate, answer, refusal } from "./ai";
+import { batch, describe, moderate, answer, refusal } from "./ai";
 test("legal balls, rotation and extras", () => {
   const s = start();
   for (const m of ["Wd", "Nb", "B", "Lb", "1", "4", "6", "W"]) deliver(s, m);
@@ -53,6 +53,27 @@ test("grounded facts and moderation", async () => {
     ).summary,
   ).toHaveLength(3);
 });
+test("batch output is matched by sequence and missing lines retry", async () => {
+  const s = start();
+  const balls = ["4", "6", "W"].map((mark, i) =>
+    structuredClone({ ...deliver(s, mark), seq: i + 10 }),
+  );
+  const r = await batch(balls, async () => ({
+    items: [
+      { seq: 11, line: 1 },
+      { seq: 10, line: 0 },
+    ],
+  }));
+  expect(r[0]).toMatchObject({
+    status: "fulfilled",
+    value: { commentary: { English: expect.stringContaining("Four") } },
+  });
+  expect(r[1]).toMatchObject({
+    status: "fulfilled",
+    value: { commentary: { English: expect.stringContaining("Six") } },
+  });
+  expect(r[2].status).toBe("rejected");
+});
 const name = "test_" + crypto.randomUUID();
 afterAll(async () => {
   if (mongoose.connection.name === name)
@@ -65,6 +86,9 @@ test("official routes with isolated replica, real limits and injected moderation
   if (url.hostname !== "127.0.0.1") throw Error("Use local replica");
   url.pathname = "/" + name;
   env.MONGO_URI = url.href;
+  delete env.GEMINI_API_KEY;
+  delete env.OLLAMA_MODEL;
+  delete env.CRICKET_KEY;
   await connect();
   if (env.REDIS_URL && !cache.isReady)
     await new Promise((r) => cache.once("ready", r));
@@ -124,4 +148,34 @@ test("official routes with isolated replica, real limits and injected moderation
   for (let i = 0; i < 4; i++) await post("chat", { text: "hello" }).expect(200);
   await post("chat", { text: "sixth" }).expect(429);
   expect((await app.get(base + "/chat")).body.length).toBe(4);
+  const prefs = { teams: "India", language: "Hindi", low: true };
+  await app
+    .put("/api/profile")
+    .set("Authorization", token)
+    .send(prefs)
+    .expect(200);
+  const before = (await app.get("/api/matches")).body[0].seq;
+  await mongoose.disconnect();
+  await mongoose.connect(env.MONGO_URI!);
+  const fresh = request(api());
+  expect(
+    (await fresh.get("/api/profile").set("Authorization", token)).body,
+  ).toMatchObject(prefs);
+  expect((await fresh.get(base + "/chat")).body.length).toBe(4);
+  expect((await fresh.get(base + "/leaderboard")).body[0].total).toBe(1);
+  expect((await tick(true))!.seq).toBe(before + 1);
+  await fresh
+    .get("/api/profile")
+    .set("Authorization", "Bearer invalid")
+    .expect(401);
+  await fresh.get(base + "/balls?since=-1").expect(400);
+  await fresh.get("/api/provider").expect({ status: "Provider unavailable" });
+  await fresh.post("/api/auth/logout").set("Authorization", token).expect(204);
+  await fresh.get("/api/profile").set("Authorization", token).expect(401);
+  await fresh
+    .post(base + "/chat")
+    .set("Authorization", "Bearer " + a.body.token)
+    .send({ text: "Well played!" })
+    .expect(503);
+  expect((await fresh.get(base + "/chat")).body.length).toBe(4);
 }, 30000);

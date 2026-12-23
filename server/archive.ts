@@ -1,3 +1,4 @@
+import { z } from "zod";
 import AdmZip from "adm-zip";
 import { db, env, limit } from "./db";
 export async function ingest(path: string) {
@@ -62,14 +63,40 @@ export async function real() {
     cached = await col.findOne({ key: "real" });
   if (cached && cached.next > Date.now()) return cached;
   if (!(await limit("provider", 1, 900000)))
-    return cached || { status: "Provider unavailable" };
+    return cached
+      ? { ...cached, status: "Refresh unavailable · last known scores" }
+      : { status: "Provider unavailable" };
   try {
     const r = await fetch(
       "https://api.cricapi.com/v1/currentMatches?offset=0&apikey=" +
         encodeURIComponent(env.CRICKET_KEY),
       { signal: AbortSignal.timeout(5000) },
     );
-    const j: any = await r.json();
+    if (!r.ok) throw Error();
+    const j = z
+      .object({
+        status: z.string(),
+        data: z
+          .array(
+            z.object({
+              name: z.string(),
+              date: z.string(),
+              status: z.string(),
+              score: z
+                .array(
+                  z.object({
+                    inning: z.string(),
+                    r: z.number(),
+                    w: z.number(),
+                    o: z.number(),
+                  }),
+                )
+                .nullish(),
+            }),
+          )
+          .max(200),
+      })
+      .parse(await r.json());
     if (j.status !== "success") throw Error();
     const snapshot = {
       status: "Delayed provider snapshots",
@@ -85,6 +112,8 @@ export async function real() {
     await col.updateOne({ key: "real" }, { $set: snapshot }, { upsert: true });
     return snapshot;
   } catch {
-    return cached || { status: "Provider unavailable" };
+    return cached
+      ? { ...cached, status: "Refresh unavailable · last known scores" }
+      : { status: "Provider unavailable" };
   }
 }

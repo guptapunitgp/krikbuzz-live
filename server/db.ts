@@ -7,6 +7,8 @@ export const log = pino(),
   env = process.env;
 export const db = (name: string) =>
   mongoose.connection.db!.collection<any>(name);
+// An API key alone does not establish free-tier eligibility.
+if (env.GEMINI_BILLING_DISABLED !== "true") delete env.GEMINI_API_KEY;
 export const cache = createClient({
   RESP: 2,
   url: env.REDIS_URL,
@@ -18,6 +20,8 @@ export async function connect() {
     throw Error("Set JWT_SECRET (32+ random characters)");
   await mongoose.connect(env.MONGO_URI!);
   const indexes: Record<string, string> = {
+    state: "key",
+    providers: "key",
     users: "email",
     balls: "matchId seq",
     picks: "matchId cycle innings over user",
@@ -30,6 +34,8 @@ export async function connect() {
       Object.fromEntries(fields.split(" ").map((x) => [x, 1 as const])),
       { unique: true },
     );
+  await db("users").createIndex({ id: 1 }, { unique: true });
+  await db("balls").createIndex({ "score.done": 1, seq: -1 });
   await db("picks").createIndex({ matchId: 1, user: 1, points: 1 });
   await db("chat").createIndex({ matchId: 1, time: -1 });
   await db("jobs").createIndex({ due: 1 });

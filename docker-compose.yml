@@ -1,5 +1,6 @@
 x-server: &server
-  build: .
+  image: ${COMPOSE_PROJECT_NAME:-krikbuzz}-app:local
+  pull_policy: never
   env_file: .env
   depends_on:
     mongo: {condition: service_healthy}
@@ -9,6 +10,7 @@ x-common: &common
   MONGO_URI: mongodb://mongo:27017/krikbuzz?replicaSet=rs0
   REDIS_URL: redis://redis:6379
   PORT: 4100
+  ORIGIN: ${APP_ORIGIN:-${ORIGIN:-http://localhost:4100}}
 services:
   mongo:
     image: mongo:7
@@ -21,13 +23,14 @@ services:
   redis:
     image: redis:7-alpine
   api:
+    build: .
     <<: *server
     environment: {<<: *common, ROLE: api}
-    ports: ["127.0.0.1:4100:4100"]
+    ports: ["127.0.0.1:${PRIMARY_PORT:-4100}:4100"]
   second:
     <<: *server
     environment: {<<: *common, ROLE: api}
-    ports: ["127.0.0.1:4101:4100"]
+    ports: ["127.0.0.1:${SECONDARY_PORT:-4101}:4100"]
   simulator:
     <<: *server
     environment: {<<: *common, ROLE: sim}
@@ -36,3 +39,5 @@ services:
     environment: {<<: *common, ROLE: ai}
 volumes:
   database: {}
+
+

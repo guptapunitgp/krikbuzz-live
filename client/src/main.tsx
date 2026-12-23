@@ -53,6 +53,17 @@ const icons = [
   User,
 ];
 function App() {
+  const [services, service] = useState<any>({}),
+    [problem, issue] = useState("");
+  useEffect(() => {
+    const check = () =>
+      api("services")
+        .then(service)
+        .catch(() => service({ ai: "Service unavailable" }));
+    check();
+    const id = setInterval(check, 60000);
+    return () => clearInterval(id);
+  }, []);
   const { balls, status, signal } = useLive(),
     b = balls.at(-1),
     s = b?.score;
@@ -94,6 +105,7 @@ function App() {
   }, []);
   useEffect(() => {
     put([]);
+    issue("");
     show(null);
     window.scrollTo(0, 0);
   }, [page]);
@@ -113,12 +125,21 @@ function App() {
         api(path)
           .then((r) => {
             if (ok) {
+              issue("");
               put(page === 9 ? [r] : r);
               if (page === 8) set(path, r);
             }
           })
           .catch(async () => {
-            if (ok) put((await get(path)) || []);
+            const cached = await get(path).catch(() => null);
+            if (ok) {
+              issue(
+                cached
+                  ? "Offline · saved results"
+                  : "Data unavailable. Retrying automatically.",
+              );
+              put(cached || []);
+            }
           });
       if (user && [0, 4].includes(page))
         api("/predictions")
@@ -201,7 +222,7 @@ function App() {
         <Sparkles />
         Ask the match
       </h2>
-      <p>Current innings · Verified stats</p>
+      <p>Demo innings · Stored stats · {services.ai}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -341,6 +362,7 @@ function App() {
         </header>
         <nav>{sections.map((_, i) => button(i))}</nav>
         <h1>{sections[page]}</h1>
+        {problem && <p role="alert">{problem}</p>}
         {s && page !== 0 && (
           <button className="mini" onClick={() => go(0)}>
             Demo · {s.team} {s.runs}/{s.wickets} ({overs(s.legal)}) · {time}
@@ -546,11 +568,17 @@ function App() {
               <input
                 required
                 name="message"
+                disabled={!services.moderation}
                 maxLength={280}
                 aria-label="Message"
                 placeholder="Cheer your team 🏏"
               />
-              <button>Send</button>
+              <button disabled={!services.moderation}>Send</button>
+              {!services.moderation && (
+                <p role="status">
+                  Chat is read-only while moderation is unavailable.
+                </p>
+              )}
             </form>
             {!data.length && <p>No messages yet</p>}
             {data.map((x) => (
@@ -653,10 +681,23 @@ function App() {
         )}
         {page === 9 && (
           <article>
-            {button(0)} India vs Australia · Simulator<p>{data[0]?.status}</p>
+            {button(0)} India vs Australia · Simulator
+            <p>
+              {data[0]?.status || "Waiting for real-world coverage"}{" "}
+              {data[0]?.time &&
+                new Date(data[0].time).toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                }) + " IST"}
+            </p>
             {data[0]?.matches?.map((m: any) => (
               <p key={m.name}>
-                {m.name} {m.status}
+                {m.date} · {m.name} · {m.status}{" "}
+                {m.score?.map((x: any, i: number) => (
+                  <span key={i}>
+                    {" "}
+                    {x.inning} {x.r}/{x.w} ({x.o}){" "}
+                  </span>
+                ))}
               </p>
             ))}
             {["Indian Premier League", "international", "club"].map((x) => (
@@ -697,8 +738,13 @@ function App() {
         )}
         {page === 11 && (
           <article>
-            <h2>Live score on lock screen</h2>Browser push · Timing depends on
-            your device
+            <h2>Live score on lock screen</h2>
+            {!services.push && (
+              <p>
+                Device push unavailable until the server has VAPID credentials.
+              </p>
+            )}
+            Browser push · Timing depends on your device
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -740,7 +786,7 @@ function App() {
                   <option key={x}>{x}</option>
                 ))}
               </select>
-              <button>Save for demo</button>
+              <button disabled={!services.push}>Save for demo</button>
             </form>
           </article>
         )}
@@ -763,6 +809,7 @@ function App() {
                         },
                         "PUT",
                       );
+                      localStorage.low = String(p.low);
                       login({ ...user, ...p });
                       msg("Saved");
                     });
@@ -786,6 +833,7 @@ function App() {
                   onClick={() =>
                     run(async () => {
                       await api("auth/logout", {});
+                      delete localStorage.low;
                       delete localStorage.token;
                       location.reload();
                     })
@@ -815,7 +863,10 @@ function App() {
                       body,
                     );
                     localStorage.token = r.token;
-                    login(r.user);
+                    const u = await api("profile");
+                    login(u);
+                    localStorage.low = String(!!u.low);
+                    if (u.language) language(u.language);
                     go(0);
                   });
                 }}

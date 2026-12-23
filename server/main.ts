@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import mongoose from "mongoose";
 import { api } from "./api";
@@ -8,7 +7,7 @@ import { tick } from "./match";
 import { work } from "./ai";
 import { notify } from "./push";
 import { register } from "./auth";
-if (existsSync(".env")) process.loadEnvFile();
+
 await connect();
 if (process.argv.includes("--seed")) {
   await register(

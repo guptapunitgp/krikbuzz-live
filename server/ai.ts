@@ -84,7 +84,14 @@ export async function answer(question: string, b: any) {
     strike: /highest strike rate/i,
     powerplay: /powerplay/i,
   };
-  let key = Object.keys(map).find((k) => map[k].test(question));
+  const matched = Object.keys(map).filter((k) => map[k].test(question));
+  let key: string | undefined =
+    matched.length === 1 &&
+    !/\b(odi|ipl|world|history|career|season|previous|first innings|next|all time)\b/i.test(
+      question,
+    )
+      ? matched[0]
+      : undefined;
   if (env.GEMINI_API_KEY || env.OLLAMA_MODEL)
     try {
       const r = await model(
@@ -97,7 +104,7 @@ export async function answer(question: string, b: any) {
     ? f[key as keyof typeof f]
     : refusal;
 }
-export async function describe(b: any, call = model) {
+function context(b: any) {
   const event: Record<string, string> = {
     W: "Wicket!",
     Wd: "Wide",
@@ -115,9 +122,15 @@ export async function describe(b: any, call = model) {
     b.batter + " faces " + b.bowler + ". " + label,
   ];
   const f = facts(b.score);
+  return { options, label, languages, facts: b.score.done ? f : undefined };
+}
+export async function describe(b: any, call = model) {
+  const data = context(b),
+    { options, label } = data,
+    f = facts(b.score);
   const raw = await call(
     'Write one concise commentary line by choosing the most informative supplied option index (0-2). Translate the event label alone to each listed language without adding facts. At innings end choose exactly three different highlight fact keys. Return {"line":0,"labels":{},"highlights":[]}.',
-    { options, label, languages, facts: b.score.done ? f : undefined },
+    data,
   );
   const r = z
     .object({
@@ -144,33 +157,85 @@ export async function describe(b: any, call = model) {
   }
   return { commentary, summary };
 }
+export async function batch(balls: any[], call = model) {
+  const result = await call(
+    'For each delivery choose an option index 0-2 and translate only the label into requested languages. For each supplied facts object choose three distinct highlight keys. Return {"items":[{"seq":1,"line":0,"labels":{},"highlights":[]}]} using exactly the supplied sequence numbers.',
+    balls.map((b) => ({ seq: b.seq, ...context(b) })),
+  );
+  const items = z
+    .array(z.object({ seq: z.int() }).passthrough())
+    .parse(result.items);
+  return Promise.allSettled(
+    balls.map((b) =>
+      describe(b, async () => {
+        const rows = items.filter((x) => x.seq === b.seq);
+        if (rows.length !== 1) throw Error("Invalid sequence");
+        return rows[0];
+      }),
+    ),
+  );
+}
+let nextCheck = 0;
 export async function work() {
   if (!env.GEMINI_API_KEY && !env.OLLAMA_MODEL) return;
-  const job = await db("jobs").findOneAndUpdate(
-    { due: { $lte: Date.now() } },
-    { $set: { due: Date.now() + 60000 }, $inc: { attempts: 1 } },
-    { sort: { due: 1 }, returnDocument: "after" },
-  );
-  if (!job) return;
-  const seq = job.seq;
-  try {
-    const b = await db("balls").findOne({ seq, matchId: "demo" });
-    if (!b!.commentary) {
-      const update = await describe(b);
-      const saved = await db("balls").updateOne(
-        { seq, matchId: "demo", commentary: { $exists: false } },
-        { $set: update },
-      );
-      if (saved.modifiedCount)
-        await publish({ type: "commentary", matchId: "demo", seq, ...update });
+  if (Date.now() < nextCheck) return;
+  if (env.GEMINI_API_KEY && !env.OLLAMA_MODEL) {
+    const usage = await db("usage").findOne({
+      _id: new Date().toISOString().slice(0, 10),
+    });
+    if (
+      (usage?.calls || 0) >= Math.ceil(Number(env.AI_DAILY_LIMIT || 15) * 0.6)
+    ) {
+      nextCheck = Date.now() + 60000;
+      return;
     }
-    await db("jobs").deleteOne({ _id: job._id });
-  } catch {
-    await db("jobs").updateOne(
-      { _id: job._id },
-      {
-        $set: { due: Date.now() + Math.min(3600000, 5000 * 2 ** job.attempts) },
-      },
+  }
+  const jobs: any[] = [];
+  for (let i = 0; i < 8; i++) {
+    const job = await db("jobs").findOneAndUpdate(
+      { due: { $lte: Date.now() } },
+      { $set: { due: Date.now() + 60000 }, $inc: { attempts: 1 } },
+      { sort: { due: 1 }, returnDocument: "after" },
     );
+    if (!job) break;
+    jobs.push(job);
+  }
+  if (!jobs.length) return;
+  const rows = await db("balls")
+    .find({ matchId: "demo", seq: { $in: jobs.map((j) => j.seq) } })
+    .toArray();
+  const todo = rows.filter((b) => !b.commentary);
+  const results = todo.length ? await batch(todo).catch(() => []) : [];
+  for (const job of jobs) {
+    const seq = job.seq;
+    try {
+      const b = rows.find((row) => row.seq === seq);
+      if (!b!.commentary) {
+        const item = results[todo.indexOf(b!)];
+        if (item?.status !== "fulfilled") throw Error("Retry commentary");
+        const update = item.value;
+        const saved = await db("balls").updateOne(
+          { seq, matchId: "demo", commentary: { $exists: false } },
+          { $set: update },
+        );
+        if (saved.modifiedCount)
+          await publish({
+            type: "commentary",
+            matchId: "demo",
+            seq,
+            ...update,
+          });
+      }
+      await db("jobs").deleteOne({ _id: job._id });
+    } catch {
+      await db("jobs").updateOne(
+        { _id: job._id },
+        {
+          $set: {
+            due: Date.now() + Math.min(3600000, 5000 * 2 ** job.attempts),
+          },
+        },
+      );
+    }
   }
 }

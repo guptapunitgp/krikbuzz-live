@@ -9,6 +9,7 @@ export async function api(
     "/api/" + (path.startsWith("/") ? "matches/demo" : "") + path,
     {
       method,
+      signal: AbortSignal.timeout(25000),
       headers: {
         "Content-Type": "application/json",
         Authorization: "Bearer " + (localStorage.token || ""),
@@ -32,13 +33,15 @@ export function useLive() {
     function save() {
       rows = rows.slice(-48);
       update([...rows]);
-      void set("balls", rows);
+      void set("balls", rows).catch(() => {});
     }
     async function connect() {
       statusSet(navigator.onLine ? "Connecting" : "Offline");
       if (!rows.length)
         try {
-          rows = await api("/recent");
+          rows = await api(
+            localStorage.low === "true" ? "/recent?low=1" : "/recent",
+          );
           save();
         } catch {}
       ws = new WebSocket(
@@ -48,7 +51,7 @@ export function useLive() {
       );
       ws.onopen = () => {
         delay = 500;
-        statusSet("Connected");
+        statusSet("Synchronizing");
       };
       ws.onmessage = (e) => {
         const b = JSON.parse(e.data);
@@ -57,6 +60,7 @@ export function useLive() {
           if (b.seq <= last) return;
           if (b.seq !== last + 1) return ws.close();
           rows.push(b);
+          statusSet(Date.now() - b.time < 7000 ? "Connected" : "Catching up");
           save();
         } else if (b.type === "commentary") {
           rows = rows.map((x) =>
@@ -71,11 +75,17 @@ export function useLive() {
         delay = Math.min(15000, delay * 2);
       };
     }
-    get("balls").then((x) => {
-      rows = x || [];
-      update(rows);
-      connect();
-    });
+    setInterval(() => {
+      if (ws?.readyState === 1 && Date.now() - (rows.at(-1)?.time || 0) > 10000)
+        statusSet("Delayed · cached score");
+    }, 3000);
+    get("balls")
+      .catch(() => [])
+      .then((x) => {
+        rows = x || [];
+        update(rows);
+        connect();
+      });
     window.onoffline = () => {
       statusSet("Offline");
       ws?.close();

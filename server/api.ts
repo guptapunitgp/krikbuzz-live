@@ -26,7 +26,29 @@ export function api(count = () => 0, check = moderate) {
     }),
     express.json({ limit: "12kb" }),
   );
+  app.use("/api", (_, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
   accounts(app);
+  app.get("/api/services", async (_, res) => {
+    const usage = await db("usage").findOne({
+      _id: new Date().toISOString().slice(0, 10),
+    });
+    const gemini =
+      !!env.GEMINI_API_KEY &&
+      (usage?.calls || 0) < Number(env.AI_DAILY_LIMIT || 15);
+    res.json({
+      ai: gemini
+        ? "Gemini configured"
+        : env.OLLAMA_MODEL
+          ? "Local model configured"
+          : "AI unavailable",
+      moderation:
+        !!(gemini || env.OLLAMA_MODEL) && (!env.REDIS_URL || cache.isReady),
+      push: !!(env.VAPID_PUBLIC && env.VAPID_PRIVATE && env.VAPID_CONTACT),
+    });
+  });
   app.get("/api/health", (_, res) => res.json({ status: "ok" }));
   app.get("/api/matches", async (_, res) => {
     const r = await current();
@@ -52,7 +74,14 @@ export function api(count = () => 0, check = moderate) {
       if (res.destroyed) break;
       if (!res.write((first ? "" : ",") + JSON.stringify(b)))
         await new Promise<void>((done) => {
-          res.once("drain", done);
+          const release = () => {
+            res.off("drain", release);
+            res.off("close", release);
+            done();
+          };
+          res.once("drain", release);
+          res.once("close", release);
+          if (res.destroyed) release();
         });
       first = false;
     }
@@ -64,7 +93,7 @@ export function api(count = () => 0, check = moderate) {
         await db("balls")
           .find({ matchId: "demo" })
           .sort({ seq: -1 })
-          .limit(48)
+          .limit(_.query.low === "1" ? 6 : 48)
           .toArray()
       ).reverse(),
     ),
@@ -172,7 +201,12 @@ export function api(count = () => 0, check = moderate) {
   );
   app.get("/api/provider", async (_, res) => res.json(await real()));
   app.get("/api/vapid", (_, res) =>
-    res.json({ key: env.VAPID_PUBLIC || null }),
+    res.json({
+      key:
+        env.VAPID_PRIVATE && env.VAPID_CONTACT
+          ? env.VAPID_PUBLIC || null
+          : null,
+    }),
   );
   app.post("/api/push", auth, async (req, res) => {
     const p = subscription.parse(req.body);
@@ -226,20 +260,18 @@ export function api(count = () => 0, check = moderate) {
     const status =
       e.code === 11000 ? 409 : e instanceof z.ZodError ? 400 : e.status || 500;
     if (status === 500) log.error({ kind: e.name }, "Request failed");
-    res
-      .status(status)
-      .json({
-        error:
-          e.code === 11000
-            ? "Already registered or prediction entered"
-            : status === 503
-              ? "AI unavailable. Try again later."
-              : status === 409
-                ? e.message
-                : status === 400
-                  ? "Invalid input"
-                  : "Request failed",
-      });
+    res.status(status).json({
+      error:
+        e.code === 11000
+          ? "Already registered or prediction entered"
+          : status === 503
+            ? "AI unavailable. Try again later."
+            : status === 409
+              ? e.message
+              : status === 400
+                ? "Invalid input"
+                : "Request failed",
+    });
   }) as express.ErrorRequestHandler);
   return app;
 }

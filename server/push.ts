@@ -21,7 +21,7 @@ export const subscription = z.object({
   team: z.enum(["India", "Australia", "Both"]),
 });
 export async function notify(b: any) {
-  if (!env.VAPID_PRIVATE) return;
+  if (!env.VAPID_PRIVATE || !env.VAPID_CONTACT || !env.VAPID_PUBLIC) return;
   const s = b.score,
     start =
       s.innings === 1 &&
