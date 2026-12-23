@@ -1,0 +1,1 @@
+{"name":"krikbuzz-live","private":true,"type":"module","scripts":{"dev":"tsx server/main.ts","build":"tsc --noEmit && vite build client","test":"vitest run","load":"tsx load-tests/run.ts"}}
