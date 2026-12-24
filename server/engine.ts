@@ -165,7 +165,9 @@ export function facts(s: State) {
       : "No legal balls yet.",
     powerplay:
       "Powerplay: " +
-      s.overs.slice(0, s.max === 20 ? 6 : 10).reduce((a, b) => a + b, 0) +
+      s.overs
+        .slice(0, s.max === 20 ? 6 : s.max === 10 ? 3 : 10)
+        .reduce((a, b) => a + b, 0) +
       " runs so far.",
   };
 }

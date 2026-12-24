@@ -28,6 +28,47 @@ for (const channel of ["chrome", "msedge"]) {
         ),
       );
     }
+    p.setDefaultTimeout(9000);
+    await p.locator(".featured button").first().click();
+    await p.waitForSelector(".motion");
+    await p.locator("aside button").nth(13).click();
+    await p.getByRole("button", { name: "IPL", exact: true }).click();
+    await p.getByText("IPL · League standings").waitFor();
+    assert.equal(await p.locator("tbody tr").count(), 10);
+    assert.equal(
+      await p.locator("tbody td:last-child").getByText("—").count(),
+      0,
+    );
+    await p.locator("tbody button").first().click();
+    await p.getByText(/% of matches/).waitFor();
+    await p.getByRole("button", { name: "Players", exact: true }).click();
+    await p.getByLabel("Search catalogue").fill("Kohli");
+    await p.locator(".list").first().click();
+    await p.getByText(/Runs per six balls/).waitFor();
+    await p.locator(".fixture").first().click();
+    await p.getByText("Innings comparison").waitFor();
+    await p.getByLabel("Highlights only").check();
+    await p.getByText("← Back", { exact: true }).click();
+    await p.getByRole("button", { name: "Women", exact: true }).click();
+    await p.locator(".fixture").first().waitFor();
+    assert(
+      (await p.locator(".fixture").first().innerText()).includes("female"),
+    );
+    await p.getByRole("button", { name: "International", exact: true }).click();
+    await p.locator("select[aria-label=Format]").selectOption("Test");
+    await p.locator(".fixture").first().waitFor();
+    assert((await p.locator(".fixture").first().innerText()).includes("Test"));
+    await p.getByRole("button", { name: "Series", exact: true }).click();
+    await p.locator(".list").first().click();
+    await p.locator(".fixture").first().waitFor();
+    await p.getByRole("button", { name: "Records", exact: true }).click();
+    await p
+      .getByText(/Most wickets/)
+      .first()
+      .waitFor();
+    console.log(
+      "Featured, IPL, Teams, Players, Women, Tests, Series, Records passed",
+    );
     await p.locator("aside button").nth(9).click();
     await p.getByText("Provider unavailable").waitFor({ timeout: 6000 });
     await p.locator("aside button").nth(6).click();

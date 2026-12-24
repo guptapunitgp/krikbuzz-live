@@ -1,3 +1,4 @@
+import { digest } from "../packages/shared/cricket";
 import { z } from "zod";
 import AdmZip from "adm-zip";
 import { db, env, limit } from "./db";
@@ -33,6 +34,9 @@ export async function ingest(path: string) {
       info.match_type,
       result,
       info.team_type,
+      info.gender,
+      info.venue,
+      info.city,
     ]
       .join(" ")
       .toLowerCase();
@@ -46,6 +50,8 @@ export async function ingest(path: string) {
           teams,
           result,
           format: info.match_type,
+          info,
+          ...digest(info, innings),
           search,
           innings,
         },
@@ -82,6 +88,8 @@ export async function real() {
               name: z.string(),
               date: z.string(),
               status: z.string(),
+              matchStarted: z.boolean().optional(),
+              matchEnded: z.boolean().optional(),
               score: z
                 .array(
                   z.object({
@@ -104,6 +112,13 @@ export async function real() {
       next: Date.now() + (j.data.length ? 900000 : 3600000),
       matches: j.data.map((m: any) => ({
         name: m.name,
+        phase: m.matchEnded
+          ? "Recent"
+          : m.matchStarted === false
+            ? "Upcoming"
+            : m.matchStarted && m.matchEnded === false
+              ? "In progress"
+              : "Status supplied by provider",
         status: m.status,
         score: m.score,
         date: m.date,

@@ -15,7 +15,10 @@ export async function tick(force = false) {
     );
     if (!row) return;
     const seq = row.seq,
-      s = next(row.score, env.FORMAT === "ODI" ? 50 : 20);
+      s = next(
+        row.score,
+        env.FORMAT === "ODI" ? 50 : env.FORMAT === "T10" ? 10 : 20,
+      );
     const b = {
       type: "ball",
       matchId: "demo",
@@ -71,7 +74,10 @@ export async function predict(user: any, input: any) {
       { $inc: { revision: 1 } },
       { session },
     );
-    const s = next(row!.score, env.FORMAT === "ODI" ? 50 : 20);
+    const s = next(
+      row!.score,
+      env.FORMAT === "ODI" ? 50 : env.FORMAT === "T10" ? 10 : 20,
+    );
     if (
       p.innings !== s.innings ||
       p.over !== s.overs.length + 1 ||

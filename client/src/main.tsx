@@ -1,3 +1,4 @@
+import { Featured, Historical, Explore } from "./Explore";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -36,6 +37,7 @@ const sections = [
   "Store",
   "Alerts",
   "Profile",
+  "Discover",
 ];
 const icons = [
   Radio,
@@ -51,6 +53,7 @@ const icons = [
   ShoppingBag,
   Bell,
   User,
+  History,
 ];
 function App() {
   const [services, service] = useState<any>({}),
@@ -81,6 +84,16 @@ function App() {
     [record, show] = useState<any>(),
     [refresh, reload] = useState(0),
     [admin, stats] = useState<any>();
+  const [detail, detailSet] = useState<any>();
+  const open = (m: any) =>
+    run(async () => {
+      const path = "archive/" + m.file;
+      const r = await api(path).catch(() => get(path));
+      if (!r) throw Error("Match unavailable offline");
+      void set(path, r).catch(() => {});
+      detailSet(r);
+      window.scrollTo(0, 0);
+    });
   const run = async (fn: () => Promise<any>) => {
     try {
       await fn();
@@ -105,6 +118,7 @@ function App() {
   }, []);
   useEffect(() => {
     put([]);
+    detailSet(null);
     issue("");
     show(null);
     window.scrollTo(0, 0);
@@ -360,7 +374,7 @@ function App() {
           </button>
           <button onClick={() => go(12)}>{user?.name || "Sign in"}</button>
         </header>
-        <nav>{sections.map((_, i) => button(i))}</nav>
+        <nav>{[0, 13, 9, 8, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map(button)}</nav>
         <h1>{sections[page]}</h1>
         {problem && <p role="alert">{problem}</p>}
         {s && page !== 0 && (
@@ -368,14 +382,27 @@ function App() {
             Demo · {s.team} {s.runs}/{s.wickets} ({overs(s.legal)}) · {time}
           </button>
         )}
-        {page === 0 && (
+        {[0, 13].includes(page) && detail && (
+          <article>
+            <button onClick={() => detailSet(null)}>← Back</button>
+            <Historical key={detail.file} m={detail} Replay={Replay} />
+          </article>
+        )}
+        {page === 13 && (
+          <div hidden={!!detail}>
+            <Explore teams={user?.teams} open={open} />
+          </div>
+        )}
+        {page === 0 && !detail && <Featured teams={user?.teams} open={open} />}
+        {page === 0 && !detail && (
           <div className="grid">
             <div>
               {s ? (
                 <section>
                   <small>
-                    ● SIMULATED · {s.max === 20 ? "T20" : "ODI"} · INNINGS{" "}
-                    {s.innings} · #{s.cycle}
+                    ● SIMULATED ·{" "}
+                    {s.max === 20 ? "T20" : s.max === 10 ? "T10" : "ODI"} ·
+                    INNINGS {s.innings} · #{s.cycle}
                   </small>
                   <h2>
                     India <i>vs</i> Australia
@@ -621,30 +648,7 @@ function App() {
             {record ? (
               <>
                 <button onClick={() => show(null)}>Back</button>
-                <h2>{record.teams.join(" vs ")}</h2>
-                {record.innings.map((x: any, i: number) => {
-                  const ds = x.overs.flatMap((o: any) => o.deliveries);
-                  return (
-                    <div key={i}>
-                      <h2>
-                        {x.team} ·{" "}
-                        {ds.reduce((a: number, d: any) => a + d.runs.total, 0)}{" "}
-                        runs
-                      </h2>
-                      <ArchiveStats ds={ds} />
-                      <Replay
-                        rows={ds.map(
-                          (d: any) =>
-                            d.bowler +
-                            " → " +
-                            d.batter +
-                            " · " +
-                            (d.wickets ? "W" : d.runs.total),
-                        )}
-                      />
-                    </div>
-                  );
-                })}
+                <Historical key={record.file} m={record} Replay={Replay} />
               </>
             ) : (
               <>
@@ -681,7 +685,34 @@ function App() {
         )}
         {page === 9 && (
           <article>
-            {button(0)} India vs Australia · Simulator
+            {button(0)} India vs Australia · Simulator{" "}
+            <div>
+              {button(13)}
+              <p>Official resources · external</p>
+              <div className="tabs">
+                <a
+                  target="_blank"
+                  rel="noopener"
+                  href="https://www.icc-cricket.com/rankings"
+                >
+                  ICC rankings ↗
+                </a>
+                <a
+                  target="_blank"
+                  rel="noopener"
+                  href="https://www.icc-cricket.com/news"
+                >
+                  ICC news ↗
+                </a>
+                <a
+                  target="_blank"
+                  rel="noopener"
+                  href="https://www.icc-cricket.com/fixtures-results"
+                >
+                  ICC fixtures ↗
+                </a>
+              </div>
+            </div>
             <p>
               {data[0]?.status || "Waiting for real-world coverage"}{" "}
               {data[0]?.time &&
@@ -691,7 +722,7 @@ function App() {
             </p>
             {data[0]?.matches?.map((m: any) => (
               <p key={m.name}>
-                {m.date} · {m.name} · {m.status}{" "}
+                {m.phase} · {m.date} · {m.name} · {m.status}{" "}
                 {m.score?.map((x: any, i: number) => (
                   <span key={i}>
                     {" "}
@@ -904,7 +935,14 @@ function App() {
             )}
           </article>
         )}
-        <footer>Every Ball. Every Language. Every Fan.</footer>
+        <footer>
+          Historical data by <a href="https://cricsheet.org/">Cricsheet</a> ·{" "}
+          <a href="https://opendatacommons.org/licenses/by/1-0/">
+            ODC Attribution
+          </a>
+          <br />
+          Every Ball. Every Language. Every Fan.
+        </footer>
       </main>
       <div className="bottom">{[0, 4, 6, 8, 12].map(button)}</div>
       {note && <output role="alert">{note}</output>}
@@ -916,6 +954,10 @@ function Replay({ rows }: { rows: string[] }) {
     [playing, play] = useState(false),
     [speed, setSpeed] = useState(1);
   useEffect(() => {
+    if (playing && i >= rows.length - 1) {
+      play(false);
+      return;
+    }
     if (playing) {
       const t = setInterval(
         () => seek((x) => Math.min(rows.length - 1, x + 1)),
@@ -923,7 +965,7 @@ function Replay({ rows }: { rows: string[] }) {
       );
       return () => clearInterval(t);
     }
-  }, [playing, speed, rows.length]);
+  }, [playing, speed, rows.length, i]);
   return (
     <article>
       <h2>Delivery replay · {i + 1}</h2>
@@ -942,7 +984,12 @@ function Replay({ rows }: { rows: string[] }) {
       <button disabled={!i} onClick={() => seek(i - 1)}>
         ‹
       </button>
-      <button onClick={() => play(!playing)}>
+      <button
+        onClick={() => {
+          if (i === rows.length - 1) seek(0);
+          play(!playing);
+        }}
+      >
         {playing ? "Pause" : "Play"}
       </button>
       <button disabled={i >= rows.length - 1} onClick={() => seek(i + 1)}>
@@ -955,76 +1002,3 @@ function Replay({ rows }: { rows: string[] }) {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
-
-function ArchiveStats({ ds }: { ds: any[] }) {
-  const bat = new Map<string, number[]>(),
-    bowl = new Map<string, number[]>(),
-    fall: string[] = [],
-    stands: number[] = [],
-    runs: number[] = [];
-  let score = 0,
-    legal = 0,
-    extras = 0,
-    stand = 0;
-  for (const d of ds) {
-    const a = bat.get(d.batter) || [0, 0, 0, 0],
-      b = bowl.get(d.bowler) || [0, 0, 0];
-    const e = d.extras || {},
-      n = d.runs.batter,
-      index = Math.floor(legal / 6);
-    a[0] += n;
-    a[1] += +!e.wides;
-    a[2] += +(n === 4 && !d.runs.non_boundary);
-    a[3] += +(n === 6 && !d.runs.non_boundary);
-    b[0] += n + (e.wides || 0) + (e.noballs || 0);
-    if (!e.wides && !e.noballs) {
-      legal++;
-      b[1]++;
-    }
-    score += d.runs.total;
-    extras += d.runs.extras;
-    stand += d.runs.total;
-    runs[index] = (runs[index] || 0) + d.runs.total;
-    for (const w of d.wickets || []) {
-      if (
-        [
-          "caught",
-          "caught and bowled",
-          "lbw",
-          "bowled",
-          "stumped",
-          "hit wicket",
-        ].includes(w.kind)
-      )
-        b[2]++;
-      if (w.kind !== "retired hurt")
-        fall.push(w.player_out + " " + score + " (" + w.kind + ")");
-      stands.push(stand);
-      stand = 0;
-    }
-    bat.set(d.batter, a);
-    bowl.set(d.bowler, b);
-  }
-  return (
-    <details>
-      <summary>
-        Scorecard · Extras {extras} · {overs(legal)} overs
-      </summary>
-      <h3>Batting · Runs / Balls / 4s / 6s</h3>
-      {[...bat].map(([name, v]) => (
-        <p key={name}>
-          {name} · {v.join(" / ")}
-        </p>
-      ))}
-      <h3>Bowling</h3>
-      {[...bowl].map(([name, v]) => (
-        <p key={name}>
-          {name} · {v[2]}/{v[0]} ({overs(v[1])})
-        </p>
-      ))}
-      <p>Fall · {fall.join(", ")}</p>
-      <p>Partnerships · {[...stands, stand].join(", ")}</p>
-      <p>Over totals · {runs.join(", ")}</p>
-    </details>
-  );
-}

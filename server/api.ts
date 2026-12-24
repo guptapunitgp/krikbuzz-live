@@ -1,3 +1,4 @@
+import { explore } from "./explore";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -172,6 +173,9 @@ export function api(count = () => 0, check = moderate) {
       )
       .json({ answer: await answer(question, b) });
   });
+  app.get("/api/explore", async (req, res) =>
+    res.json(await explore(req.query)),
+  );
   app.get("/api/archive", async (req, res) => {
     const q = z
       .string()
@@ -188,7 +192,7 @@ export function api(count = () => 0, check = moderate) {
     res.json(
       await db("archive")
         .find(q ? { search: { $regex: q } } : {}, {
-          projection: { innings: 0, search: 0 },
+          projection: { innings: 0, search: 0, people: 0, info: 0 },
         })
         .sort({ date: -1, file: 1 })
         .skip(page * 15)
