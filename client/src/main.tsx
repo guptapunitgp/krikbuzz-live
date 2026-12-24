@@ -438,7 +438,7 @@ function App() {
                         " " +
                         s.bat[s.other].r}
                   </b>
-                  <div className="row">
+                  {s.freeHit&&<p role="status">Free hit next</p>}<div className="row">
                     Recent{" "}
                     {balls.slice(-6).map((x) => (
                       <strong key={x.seq} data-mark={x.mark}>

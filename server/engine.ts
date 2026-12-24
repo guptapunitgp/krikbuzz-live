@@ -7,7 +7,7 @@ export function start(cycle = 1, innings = 1, target = 0, max = 20) {
   return {
     cycle,
     innings,
-    target,
+    target,freeHit:false,
     max,
     team: innings === 1 ? "India" : "Australia",
     runs: 0,
@@ -65,6 +65,7 @@ export function outcome(seed: number) {
                 : ["Wd", "Nb", "B", "Lb"][p - 96];
 }
 export function deliver(s: State, mark: string) {
+ const freeHit=!!s.freeHit;if(freeHit&&mark==="W")mark="0";s.freeHit=mark==="Nb"||(freeHit&&mark==="Wd")
   const index = Math.floor(s.legal / 6),
     a = s.bat[s.striker],
     bowler = s.bowl[index % 5];
@@ -118,7 +119,7 @@ export function deliver(s: State, mark: string) {
           ? "Match tied"
           : "India won by " + (s.target - 1 - s.runs) + " runs";
   return {
-    mark,
+    mark,freeHit,
     over: index + 1,
     complete,
     batter: a.name,
@@ -142,6 +143,9 @@ export function facts(s: State) {
     .sort((x, y) => y.r / y.b - x.r / x.b)[0];
   const last = Math.floor(s.legal / 6);
   return {
+    score:s.team+" "+s.runs+"/"+s.wickets+" after "+overs(s.legal)+" overs.",
+    remaining:(s.done?0:s.max*6-s.legal)+" legal balls remaining.",
+    required:s.result||(s.target?"Required run rate: "+rate(Math.max(0,s.target-s.runs),s.max*6-s.legal)+".":"No target yet."),
     scorer: top.r
       ? top.name + " leads with " + top.r + " runs."
       : "No batter has scored yet.",
@@ -154,12 +158,12 @@ export function facts(s: State) {
     last: last
       ? "Over " + last + ": " + s.overs[last - 1] + " runs."
       : "No completed over.",
-    chase: s.target
+    chase: s.result || (s.target
       ? Math.max(0, s.target - s.runs) +
         " needed from " +
         (s.max * 6 - s.legal) +
         " legal balls."
-      : "No target yet.",
+      : "No target yet."),
     strike: fast
       ? fast.name + " leads at " + ((100 * fast.r) / fast.b).toFixed(2) + "."
       : "No legal balls yet.",

@@ -30,6 +30,15 @@ test("legal balls, rotation and extras", () => {
   expect(rate(15, 6)).toBe("15.00");
   expect([0, 6, 11].map((x) => points("0-5", x))).toEqual([10, 3, 0]);
 });
+test("a wide carries a free hit forward to a legal ball",async()=>{
+ const s=start()
+ deliver(s,"Nb");deliver(s,"Wd")
+ const b=deliver(s,"W")
+ expect([b.freeHit,b.mark,s.wickets,s.legal,s.freeHit]).toEqual([true,"0",0,1,false])
+ expect(facts(s).score).toContain("2/0")
+ expect(facts(s).remaining).toContain("119")
+ deliver(s,"W");expect(s.wickets).toBe(1)
+})
 test("complete ODI, chase and cycle", () => {
   let s = start(1, 1, 0, 50);
   for (let i = 0; i < 300; i++) deliver(s, "0");

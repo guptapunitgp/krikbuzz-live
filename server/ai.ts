@@ -74,13 +74,16 @@ export async function answer(question: string, b: any) {
     return refusal;
   const f = facts(b.score);
   const map: Record<string, RegExp> = {
+    score:/current score|score now|what(?:'s| is) the score|स्कोर कितना/i,
+    required:/required run rate|asking rate/i,
+    remaining:/balls (?:left|remaining)|remaining (?:legal )?balls/i,
     scorer: /top scorer|most runs|highest scorer|सबसे ज्यादा रन/i,
     wickets: /most wickets|leading wicket/i,
     partnership: /highest partnership|best partnership/i,
     rate: /current run rate|^run rate/i,
     sixes: /how many sixes|total sixes/i,
     last: /last over/i,
-    chase: /required to win|runs needed/i,
+    chase: /runs (?:are )?(?:required|needed)|need to win/i,
     strike: /highest strike rate/i,
     powerplay: /powerplay/i,
   };
