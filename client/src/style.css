@@ -421,3 +421,53 @@ td {
     padding: 4px;
   }
 }
+.global {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 420px;
+  flex: 1;
+  min-width: 0;
+}
+.global input[type="search"] {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+}
+.global button {
+  color: var(--green);
+}
+.global select {
+  width: 108px;
+}
+:focus-visible {
+  outline: 3px solid #efaa40;
+  outline-offset: 2px;
+}
+@media (max-width: 1050px) {
+  header {
+    flex-wrap: wrap;
+  }
+  .global {
+    order: 6;
+    min-width: 100%;
+    max-width: 100%;
+  }
+  .global select {
+    font-size: 13px;
+    width: 100px;
+  }
+}
+@media (max-width: 820px) {
+  .bottom {
+    overflow-x: auto;
+    justify-content: start;
+  }
+  .bottom button {
+    flex: 1 0 auto;
+  }
+  .global input[type="search"] {
+    font-size: 16px;
+    padding: 6px;
+  }
+}

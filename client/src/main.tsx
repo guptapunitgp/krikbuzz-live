@@ -1,4 +1,6 @@
-import {Operations} from "./Operations";import { Store } from "./Store";
+import { labels } from "./languages";
+import { Operations } from "./Operations";
+import { Store } from "./Store";
 import { Featured, Historical, Explore } from "./Explore";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,7 +26,7 @@ import { get, set } from "idb-keyval";
 import "./style.css";
 const clock = (time: number) =>
   new Date(time).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
-const sections = [
+const english = [
   "Match centre",
   "Scorecard",
   "Analytics",
@@ -172,6 +174,8 @@ function App() {
       clearInterval(t);
     };
   }, [page, q, offset, signal, user, refresh]);
+  const sections = labels(lang, english);
+  const [catalog, setCatalog] = useState({ q: "", view: "Results", id: 0 });
   const button = (i: number) => {
     const Icon = icons[i];
     return (
@@ -237,7 +241,11 @@ function App() {
         <Sparkles />
         Ask the match
       </h2>
-      <p>Demo innings · Stored stats · {services.ai}</p><p>Questions may be sent to the configured AI provider. Avoid personal details.</p>
+      <p>Demo innings · Stored stats · {services.ai}</p>
+      <p>
+        Questions may be sent to the configured AI provider. Avoid personal
+        details.
+      </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -355,6 +363,37 @@ function App() {
             Krikbuzz <em>LIVE</em>
           </b>
           <span role="status">● {status}</span>
+          <form
+            role="search"
+            className="global"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = e.currentTarget;
+              setCatalog({
+                view: f.kind.value,
+                q: f.term.value.trim(),
+                id: catalog.id + 1,
+              });
+              detailSet(null);
+              go(13);
+              window.scrollTo(0, 0);
+            }}
+          >
+            <select name="kind" aria-label="Search type">
+              <option value="Results">Matches</option>
+              <option>Teams</option>
+              <option>Players</option>
+              <option>Series</option>
+            </select>
+            <input
+              aria-label="Global search"
+              type="search"
+              name="term"
+              placeholder="Search cricket"
+              maxLength={80}
+            />
+            <button>Search</button>
+          </form>
           <select
             aria-label="Language"
             value={lang}
@@ -366,7 +405,11 @@ function App() {
           </select>
           <button
             aria-label="Theme"
-            onClick={() => document.body.classList.toggle("light")}
+            onClick={() => {
+              localStorage.theme = document.body.classList.toggle("light")
+                ? "light"
+                : "dark";
+            }}
           >
             <Sun size={18} />
           </button>
@@ -391,7 +434,12 @@ function App() {
         )}
         {page === 13 && (
           <div hidden={!!detail}>
-            <Explore teams={user?.teams} open={open} />
+            <Explore
+              key={catalog.id}
+              initial={catalog}
+              teams={user?.teams}
+              open={open}
+            />
           </div>
         )}
         {page === 0 && !detail && <Featured teams={user?.teams} open={open} />}
@@ -438,7 +486,8 @@ function App() {
                         " " +
                         s.bat[s.other].r}
                   </b>
-                  {s.freeHit&&<p role="status">Free hit next</p>}<div className="row">
+                  {s.freeHit && <p role="status">Free hit next</p>}
+                  <div className="row">
                     Recent{" "}
                     {balls.slice(-6).map((x) => (
                       <strong key={x.seq} data-mark={x.mark}>
@@ -600,9 +649,14 @@ function App() {
                 disabled={!services.moderation}
                 maxLength={280}
                 aria-label="Message"
-                placeholder="Cheer your team 🏏" aria-describedby="privacy"
+                placeholder="Cheer your team 🏏"
+                aria-describedby="privacy"
               />
-              <p id="privacy">Messages are public and stored. AI moderation may send text to Google Gemini. Keep private information out of chat.</p><button disabled={!services.moderation}>Send</button>
+              <p id="privacy">
+                Messages are public and stored. AI moderation may send text to
+                Google Gemini. Keep private information out of chat.
+              </p>
+              <button disabled={!services.moderation}>Send</button>
               {!services.moderation && (
                 <p role="status">
                   Chat is read-only while moderation is unavailable.
@@ -786,13 +840,17 @@ function App() {
                     await api("push", {
                       ...p.toJSON(),
                       mode: f.mode.value,
-                      team: "Both",
+                      team: f.team.value,
                     });
                   }
                   msg("Alerts updated");
                 });
               }}
             >
+              <select name="team" aria-label="Match preference">
+                <option value="Both">Demo match</option>
+                <option value="Favourites">Favourite teams only</option>
+              </select>
               <select name="mode" aria-label="Notification mode">
                 {[...modes, "Off"].map((x) => (
                   <option key={x}>{x}</option>
@@ -853,15 +911,54 @@ function App() {
                 >
                   Log out
                 </button>
-                <details><summary>Delete my account</summary>
- <form onSubmit={e=>{e.preventDefault();const f=e.currentTarget;run(async()=>{await api("profile",{password:f.pass.value},"DELETE");delete localStorage.token;delete localStorage.low;delete localStorage.lang;location.reload()})}}>
- <p>This permanently removes your account, predictions, linked messages and alert subscriptions. Messages saved before account linking may remain.</p>
- <label>Current password<input name="pass" type="password" autoComplete="current-password" required minLength={8}/></label>
- <label><input type="checkbox" required/> I understand this cannot be undone.</label>
- <button>Delete permanently</button></form></details>
- {admin && (
+                <details>
+                  <summary>Delete my account</summary>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = e.currentTarget;
+                      run(async () => {
+                        await api(
+                          "profile",
+                          { password: f.pass.value },
+                          "DELETE",
+                        );
+                        delete localStorage.token;
+                        delete localStorage.low;
+                        delete localStorage.lang;
+                        location.reload();
+                      });
+                    }}
+                  >
+                    <p>
+                      This permanently removes your account, predictions, linked
+                      messages and alert subscriptions. Messages saved before
+                      account linking may remain.
+                    </p>
+                    <label>
+                      Current password
+                      <input
+                        name="pass"
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        minLength={8}
+                      />
+                    </label>
+                    <label>
+                      <input type="checkbox" required /> I understand this
+                      cannot be undone.
+                    </label>
+                    <button>Delete permanently</button>
+                  </form>
+                </details>
+                {admin && (
                   <>
-                    <Operations data={admin} refresh={()=>reload(refresh+1)} chat={()=>go(6)}/>
+                    <Operations
+                      data={admin}
+                      refresh={() => reload(refresh + 1)}
+                      chat={() => go(6)}
+                    />
                   </>
                 )}
               </>
@@ -985,4 +1082,5 @@ function Replay({ rows }: { rows: string[] }) {
     </article>
   );
 }
+document.body.classList.toggle("light", localStorage.theme === "light");
 createRoot(document.getElementById("root")!).render(<App />);

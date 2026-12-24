@@ -52,8 +52,12 @@ export function Featured({ teams, open }: any) {
     </div>
   );
 }
-export function Explore({ teams, open }: any) {
-  const [filters, change] = useState(defaults),
+export function Explore({ teams, open, initial }: any) {
+  const [filters, change] = useState({
+      ...defaults,
+      view: initial.view as string,
+      q: initial.q as string,
+    }),
     [data, put] = useState<any>(),
     [error, fail] = useState("");
   const { group, view, value, q, format, season, page } = filters;
@@ -180,7 +184,7 @@ export function Explore({ teams, open }: any) {
       {!!data?.table.length && (
         <>
           <h2>IPL · League standings</h2>
-          <p>Calculated from the selected season. Playoffs excluded.</p>
+          <p>Archive calculation, potentially incomplete. Playoffs excluded.</p>
           <table>
             <thead>
               <tr>

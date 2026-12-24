@@ -26,4 +26,6 @@ export const modes = [
   "Match results",
   "Periodic",
   "All",
+  "Boundaries",
+  "Match start",
 ] as const;

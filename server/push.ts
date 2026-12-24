@@ -18,7 +18,7 @@ export const subscription = z.object({
   }),
   keys: z.object({ auth: z.string().max(200), p256dh: z.string().max(300) }),
   mode: z.enum(modes),
-  team: z.enum(["India", "Australia", "Both"]),
+  team: z.enum(["India", "Australia", "Both", "Favourites"]),
 });
 export async function notify(b: any) {
   if (!env.VAPID_PRIVATE || !env.VAPID_CONTACT || !env.VAPID_PUBLIC) return;
@@ -34,6 +34,9 @@ export async function notify(b: any) {
     b.complete,
     !!s.result,
     b.seq % 24 === 0,
+    false,
+    ["4", "6"].includes(b.mark),
+    !!start,
   ];
   if (!events.some(Boolean) && !start) return;
   const body = [
@@ -54,6 +57,20 @@ export async function notify(b: any) {
   ].join(" ");
   for await (const p of db("push").find({})) {
     if (p.mode !== "All" && !events[modes.indexOf(p.mode)]) continue;
+    if (p.team === "Favourites") {
+      const owner = await db("users").findOne(
+        { id: p.user },
+        { projection: { preferences: 1 } },
+      );
+      if (
+        !owner?.preferences?.teams
+          ?.split(",")
+          .some((team: string) =>
+            /^(india|australia|ind|aus)$/i.test(team.trim()),
+          )
+      )
+        continue;
+    }
     try {
       await webpush.sendNotification(
         p,
