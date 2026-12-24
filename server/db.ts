@@ -34,6 +34,8 @@ export async function connect() {
       Object.fromEntries(fields.split(" ").map((x) => [x, 1 as const])),
       { unique: true },
     );
+  await db("outbox").createIndex({ due: 1 });
+  await db("instances").createIndex({ seen: 1 }, { expireAfterSeconds: 60 });
   await db("users").createIndex({ id: 1 }, { unique: true });
   await db("balls").createIndex({ "score.done": 1, seq: -1 });
   await db("picks").createIndex({ matchId: 1, user: 1, points: 1 });
@@ -48,11 +50,32 @@ export async function connect() {
   if (env.REDIS_URL)
     void cache.connect().catch(() => log.warn("Redis startup failed"));
 }
-export async function publish(event: any) {
-  if (cache.isReady)
-    await cache
-      .publish("krikbuzz", JSON.stringify(event))
-      .catch(() => log.warn("Publish failed"));
+export const channel = () => "krikbuzz:" + mongoose.connection.name;
+export async function enqueue(
+  event: any,
+  session: mongoose.ClientSession,
+  user?: string,
+) {
+  const eventId = crypto.randomUUID();
+  await db("outbox").insertOne(
+    { event: { ...event, eventId }, due: Date.now(), user },
+    { session },
+  );
+}
+export async function flush(local?: (event: any) => void) {
+  if (env.REDIS_URL ? !cache.isReady : !local) return;
+  for (let i = 0; i < 32; i++) {
+    const job = await db("outbox").findOneAndUpdate(
+      { due: { $lte: Date.now() } },
+      { $set: { due: Date.now() + 10000 } },
+      { sort: { due: 1 }, returnDocument: "after" },
+    );
+    if (!job) return;
+    if (env.REDIS_URL)
+      await cache.publish(channel(), JSON.stringify(job.event));
+    else local!(job.event);
+    await db("outbox").deleteOne({ _id: job._id });
+  }
 }
 export async function limit(key: string, n: number, ms: number) {
   if (cache.isReady)

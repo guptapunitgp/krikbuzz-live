@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import { db, env, publish } from "./db";
+import mongoose from "mongoose";
+import { db, env, enqueue } from "./db";
 import { facts } from "./engine";
 import { languages } from "../packages/shared";
 const unavailable = () =>
@@ -74,9 +75,9 @@ export async function answer(question: string, b: any) {
     return refusal;
   const f = facts(b.score);
   const map: Record<string, RegExp> = {
-    score:/current score|score now|what(?:'s| is) the score|स्कोर कितना/i,
-    required:/required run rate|asking rate/i,
-    remaining:/balls (?:left|remaining)|remaining (?:legal )?balls/i,
+    score: /current score|score now|what(?:'s| is) the score|स्कोर कितना/i,
+    required: /required run rate|asking rate/i,
+    remaining: /balls (?:left|remaining)|remaining (?:legal )?balls/i,
     scorer: /top scorer|most runs|highest scorer|सबसे ज्यादा रन/i,
     wickets: /most wickets|leading wicket/i,
     partnership: /highest partnership|best partnership/i,
@@ -217,17 +218,23 @@ export async function work() {
         const item = results[todo.indexOf(b!)];
         if (item?.status !== "fulfilled") throw Error("Retry commentary");
         const update = item.value;
-        const saved = await db("balls").updateOne(
-          { seq, matchId: "demo", commentary: { $exists: false } },
-          { $set: update },
-        );
-        if (saved.modifiedCount)
-          await publish({
-            type: "commentary",
-            matchId: "demo",
-            seq,
-            ...update,
-          });
+        await mongoose.connection.transaction(async (session) => {
+          const saved = await db("balls").updateOne(
+            { seq, matchId: "demo", commentary: { $exists: false } },
+            { $set: update },
+            { session },
+          );
+          if (saved.modifiedCount)
+            await enqueue(
+              {
+                type: "commentary",
+                matchId: "demo",
+                seq,
+                ...update,
+              },
+              session,
+            );
+        });
       }
       await db("jobs").deleteOne({ _id: job._id });
     } catch {

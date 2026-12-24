@@ -12,7 +12,7 @@ import {
   facts,
 } from "./engine";
 import { api } from "./api";
-import { cache, db, connect, env } from "./db";
+import { flush, channel, cache, db, connect, env } from "./db";
 import { tick } from "./match";
 import { register } from "./auth";
 import { batch, describe, moderate, answer, refusal } from "./ai";
@@ -30,15 +30,23 @@ test("legal balls, rotation and extras", () => {
   expect(rate(15, 6)).toBe("15.00");
   expect([0, 6, 11].map((x) => points("0-5", x))).toEqual([10, 3, 0]);
 });
-test("a wide carries a free hit forward to a legal ball",async()=>{
- const s=start()
- deliver(s,"Nb");deliver(s,"Wd")
- const b=deliver(s,"W")
- expect([b.freeHit,b.mark,s.wickets,s.legal,s.freeHit]).toEqual([true,"0",0,1,false])
- expect(facts(s).score).toContain("2/0")
- expect(facts(s).remaining).toContain("119")
- deliver(s,"W");expect(s.wickets).toBe(1)
-})
+test("a wide carries a free hit forward to a legal ball", async () => {
+  const s = start();
+  deliver(s, "Nb");
+  deliver(s, "Wd");
+  const b = deliver(s, "W");
+  expect([b.freeHit, b.mark, s.wickets, s.legal, s.freeHit]).toEqual([
+    true,
+    "0",
+    0,
+    1,
+    false,
+  ]);
+  expect(facts(s).score).toContain("2/0");
+  expect(facts(s).remaining).toContain("119");
+  deliver(s, "W");
+  expect(s.wickets).toBe(1);
+});
 test("complete ODI, chase and cycle", () => {
   let s = start(1, 1, 0, 50);
   for (let i = 0; i < 300; i++) deliver(s, "0");
@@ -142,8 +150,11 @@ test("official routes with isolated replica, real limits and injected moderation
     .expect(200);
   expect((await app.get("/api/matches")).body[0].id).toBe("demo");
   const p = { innings: 1, over: 2, bucket: "6-10" };
-  const submissions=await Promise.all([post("predictions",p),post("predictions",p)])
- expect(submissions.map(r=>r.status).sort()).toEqual([200,409]);
+  const submissions = await Promise.all([
+    post("predictions", p),
+    post("predictions", p),
+  ]);
+  expect(submissions.map((r) => r.status).sort()).toEqual([200, 409]);
   await post("predictions", p).expect(409);
   await post("predictions", { ...p, bucket: "bad" }).expect(400);
   while ((await tick(true))!.score.legal < 12) {}
@@ -167,6 +178,29 @@ test("official routes with isolated replica, real limits and injected moderation
   const before = (await app.get("/api/matches")).body[0].seq;
   await mongoose.disconnect();
   await mongoose.connect(env.MONGO_URI!);
+  const events: any[] = [];
+  const sub = cache.duplicate();
+  if (env.REDIS_URL) {
+    await sub.connect();
+    await sub.subscribe(channel(), (s) => events.push(JSON.parse(s)));
+  }
+  try {
+    await flush((e) => events.push(e));
+    await expect
+      .poll(() => events.filter((x) => x.type === "chat").length)
+      .toBe(4);
+    expect(events.some((x) => x.type === "leaderboard")).toBe(true);
+    expect(
+      events
+        .filter((x) => x.type === "ball")
+        .map((x) => x.seq)
+        .sort((a, b) => a - b),
+    ).toEqual(Array.from({ length: before }, (_, i) => i + 1));
+    expect(events.some((x) => x.text === "abusive" || x.user)).toBe(false);
+    expect(await db("outbox").countDocuments()).toBe(0);
+  } finally {
+    if (sub.isOpen) sub.destroy();
+  }
   const fresh = request(api());
   expect(
     (await fresh.get("/api/profile").set("Authorization", token)).body,
@@ -188,11 +222,15 @@ test("official routes with isolated replica, real limits and injected moderation
     .send({ text: "Well played!" })
     .expect(503);
   expect((await fresh.get(base + "/chat")).body.length).toBe(4);
-const relogin=await fresh.post("/api/auth/login").send(user).expect(200)
- const remove=(password:string)=>fresh.delete("/api/profile").set("Authorization","Bearer "+relogin.body.token).send({password})
- await remove("wrongpassword").expect(401)
- await remove(user.password).expect(204)
- await fresh.post("/api/auth/login").send(user).expect(401)
- expect((await fresh.get(base+"/chat")).body).toHaveLength(0)
- expect(await db("picks").countDocuments()).toBe(0)
+  const relogin = await fresh.post("/api/auth/login").send(user).expect(200);
+  const remove = (password: string) =>
+    fresh
+      .delete("/api/profile")
+      .set("Authorization", "Bearer " + relogin.body.token)
+      .send({ password });
+  await remove("wrongpassword").expect(401);
+  await remove(user.password).expect(204);
+  await fresh.post("/api/auth/login").send(user).expect(401);
+  expect((await fresh.get(base + "/chat")).body).toHaveLength(0);
+  expect(await db("picks").countDocuments()).toBe(0);
 }, 30000);

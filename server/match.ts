@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { db, publish, env } from "./db";
+import { db, enqueue, env } from "./db";
 import { next, outcome, deliver, points } from "./engine";
 import { pick, buckets } from "../packages/shared";
 export const current = () => db("state").findOne({ key: "demo" });
@@ -57,13 +57,11 @@ export async function tick(force = false) {
         { $set: { status: "void" } },
         opts,
       );
+    await enqueue(b, session);
+    if (b.complete || s.done)
+      await enqueue({ type: "leaderboard", matchId: "demo" }, session);
     return b;
   });
-  if (ball) {
-    await publish(ball);
-    if (ball.complete || ball.score.done)
-      await publish({ type: "leaderboard", matchId: "demo" });
-  }
   return ball;
 }
 export async function predict(user: any, input: any) {

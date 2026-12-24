@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import mongoose from "mongoose";
 import { api } from "./api";
 import { hub } from "./hub";
-import { env, connect, cache, log } from "./db";
+import { env, connect, cache, log, flush } from "./db";
 import { tick } from "./match";
 import { work } from "./ai";
 import { notify } from "./push";
@@ -38,11 +38,12 @@ async function loop(fn: () => Promise<void>, ms: number) {
     await new Promise((r) => setTimeout(r, ms));
   }
 }
+if (room) void loop(() => flush(room!.event), 90);
 if (["all", "sim"].includes(role))
   void loop(async () => {
     const ball = await tick();
     if (ball) {
-      if (!env.REDIS_URL) room?.event(ball);
+      void flush(room?.event).catch(() => log.warn("Outbox retry"));
       void notify(ball).catch(() => log.warn("Push failed"));
     }
   }, 80);

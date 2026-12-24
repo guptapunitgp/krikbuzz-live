@@ -4,7 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { z } from "zod";
 import { accounts, auth, admin } from "./auth";
-import { db, env, cache, limit, publish, log } from "./db";
+import { db, env, cache, limit, enqueue, log } from "./db";
 import { board, predict, current, tick } from "./match";
 import { since } from "./hub";
 import { answer, moderate } from "./ai";
@@ -129,7 +129,7 @@ export function api(count = () => 0, check = moderate) {
   app.get(base + "/chat", async (_, res) =>
     res.json(
       await db("chat")
-        .find({ matchId: "demo" },{projection:{user:0}})
+        .find({ matchId: "demo" }, { projection: { user: 0 } })
         .sort({ time: -1 })
         .limit(80)
         .toArray(),
@@ -149,8 +149,19 @@ export function api(count = () => 0, check = moderate) {
       time: Date.now(),
       name: u.name,
     };
-    await db("chat").insertOne({...msg,user:u.id});
-    await publish(msg);
+    await mongoose.connection.transaction(async (session) => {
+      const u2 = await db("users").updateOne(
+        { id: u.id, version: u.version },
+        { $set: { lastChatAt: msg.time } },
+        { session },
+      );
+      if (!u2.matchedCount) throw Object.assign(Error(), { status: 401 });
+      const saved = await db("chat").insertOne(
+        { ...msg, user: u.id },
+        { session },
+      );
+      await enqueue({ ...msg, _id: saved.insertedId }, session, u.id);
+    });
     res.json(msg);
   });
   app.post(base + "/ask", auth, async (req, res) => {
@@ -244,13 +255,16 @@ export function api(count = () => 0, check = moderate) {
     }),
   );
   app.delete("/api/admin/chat/:id", auth, admin, async (req, res) => {
-    await db("chat").deleteOne({
-      _id: new mongoose.Types.ObjectId(
+    await mongoose.connection.transaction(async (session) => {
+      const id = new mongoose.Types.ObjectId(
         z
           .string()
           .regex(/^[a-f0-9]{24}$/)
           .parse(req.params.id),
-      ),
+      );
+      await db("chat").deleteOne({ _id: id }, { session });
+      await db("outbox").deleteMany({ "event._id": id }, { session });
+      await enqueue({ type: "chat-removed", matchId: "demo", id }, session);
     });
     res.sendStatus(204);
   });

@@ -1,6 +1,6 @@
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "node:http";
-import { db, env, cache, log } from "./db";
+import { db, env, cache, log, channel } from "./db";
 import { current } from "./match";
 export const since = (s: unknown) =>
   typeof s === "string" && /^\d+$/.test(s) && Number.isSafeInteger(+s)
@@ -54,7 +54,13 @@ export async function hub(server: Server) {
       p.busy = false;
     }
   }
+  const seen = new Set<string>();
   function event(e: any) {
+    if (e.eventId) {
+      if (seen.has(e.eventId)) return;
+      seen.add(e.eventId);
+      if (seen.size > 4096) seen.delete(seen.values().next().value!);
+    }
     if (e.matchId !== "demo") return;
     if (e.type === "ball") high = Math.max(high, e.seq);
     for (const p of peers) {
@@ -70,7 +76,7 @@ export async function hub(server: Server) {
   if (env.REDIS_URL)
     void sub
       .connect()
-      .then(() => sub.subscribe("krikbuzz", (v) => event(JSON.parse(v))))
+      .then(() => sub.subscribe(channel(), (v) => event(JSON.parse(v))))
       .catch(() => log.warn("Subscription failed"));
   server.on("upgrade", (req, socket, head) => {
     let url: URL;
