@@ -1,3 +1,4 @@
+import { Store } from "./Store";
 import { Featured, Historical, Explore } from "./Explore";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -467,6 +468,7 @@ function App() {
                 <article>Waiting for a delivery…</article>
               )}
               <div className="tabs">{[1, 2, 3, 6].map(button)}</div>
+              <Store ball={b} status={status} />
               {feed}
             </div>
             <div>
@@ -745,28 +747,7 @@ function App() {
             ))}
           </article>
         )}
-        {page === 10 && (
-          <article>
-            <h2>Match Day Store</h2>External checkout · No Krikbuzz fee
-            {[
-              "www.swiggy.com",
-              "www.zomato.com",
-              "www.swiggy.com/instamart",
-              "blinkit.com",
-            ].map((x, i) => (
-              <p key={x}>
-                {i < 2 ? "Food" : "Groceries"} ·{" "}
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={"https://" + x}
-                >
-                  {x} ↗
-                </a>
-              </p>
-            ))}
-          </article>
-        )}
+        {page === 10 && <Store ball={b} status={status} back={() => go(0)} />}
         {page === 11 && (
           <article>
             <h2>Live score on lock screen</h2>
