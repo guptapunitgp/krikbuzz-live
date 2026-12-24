@@ -8,6 +8,15 @@ Open Discover for the IPL table, historical results, series, teams, players and 
 
 **Local hackathon build, incomplete for production.** No paid service was purchased. The demo is synthetic. All historical data comes from [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Coverage depends on released files.
 
+## Release documents
+
+- [Architecture](ARCHITECTURE.md), [API](API_DOCUMENTATION.md) and [database](DATABASE_SCHEMA.md)
+- [Deployment](DEPLOYMENT_GUIDE.md), [security and privacy](SECURITY.md) and [known limits](KNOWN_LIMITATIONS.md)
+- [External integrations](EXTERNAL_INTEGRATIONS.md) and [AI grounding](AI_GROUNDING.md)
+- [Tests](TEST_REPORT.md), [performance](PERFORMANCE_REPORT.md) and [walkthrough](DEMO_WALKTHROUGH.md)
+
+Global search covers archive matches, players, teams and series. Navigation labels and page headings support 12 language choices. Archive statistics include scored overs, run rates and partnerships. Profile provides password-confirmed deletion. Administrators can review service heartbeats, recent errors, moderation and jobs. ARCHIVE_ZIP optionally selects a trusted server-side Cricsheet ZIP for an administrator-triggered refresh.
+
 ## Start
 
 Use Node 24. In PowerShell from the project root run `npm ci`, then `npm run build`. If these servers are already running open http://localhost:4100 directly.
@@ -26,7 +35,7 @@ Show the simulated score and six recent balls. Submit next-over runs, then check
 
 - JWT_SECRET, MONGO_URI (replica), ORIGIN and optional REDIS_URL. PORT defaults to 4100. ROLE is all, api, sim or ai. FORMAT=ODI switches new matches to 50 overs and FORMAT=T10 selects 10 overs. The default is T20.
 - GEMINI_API_KEY, GEMINI_BILLING_DISABLED=true and GEMINI_MODEL for an eligible unbilled [Google model](https://ai.google.dev/gemini-api/docs/pricing). Set the flag only after independently verifying billing is disabled. It is an operator attestation, not a billing API. Run `npx tsx scripts/check-gemini.ts` for live moderation, commentary and intent probes on an unbilled project with stored demo deliveries. AI_DAILY_LIMIT defaults to 15 attempted calls, shared across features. Never enable billing. OLLAMA_MODEL optionally points to an installed model on localhost:11434. No model is bundled. Restart after configuration. With no provider, moderation fails closed, commentary is a score template and Ask uses limited English patterns. Queue growth at demo speed exceeds that default quota.
-- On first setup use `node scripts/vapid.mjs` to generate keys in .env without printing them. Set VAPID_PUBLIC, VAPID_PRIVATE and VAPID_CONTACT (mailto address). Sign in on HTTPS or localhost and opt in under Alerts. Off unsubscribes. Wickets, milestones, end of over, result, periodic and combined modes use a replaceable notification. Delivery and lock-screen visibility depend on device policy. [Apple Web Push](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) requires a supported environment. No native Live Activities or Android foreground service.
+- On first setup use `node scripts/vapid.mjs` to generate keys in .env without printing them. Set VAPID_PUBLIC, VAPID_PRIVATE and VAPID_CONTACT (mailto address). Sign in on HTTPS or localhost and opt in under Alerts. Off unsubscribes. Wickets, boundaries, match starts, milestones, end of over, favourite teams, result, periodic and combined modes use a replaceable notification. Delivery and lock-screen visibility depend on device policy. [Apple Web Push](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) requires a supported environment. No native Live Activities or Android foreground service.
 - CRICKET_KEY and CRICKET_AUTHORIZED=true only after independently securing redistribution rights. [CricketData pricing](https://cricketdata.org/pricing/) advertises 100 free hits/day. The adapter requests at most one snapshot every 15 minutes in normal operation. Entitlements, ball-by-ball access and coverage are unverified. No external scores are supplied by default.
 - Download all_json.zip from Cricsheet into .local and run `npx tsx scripts/import.ts .local/all.zip`. The latest refresh indexed 2,773 matches from the trailing year. Reimport to populate Discover and updated scorecards. Data and downloaded binaries are excluded from Git. Use trusted files only. Back up Mongo separately.
 

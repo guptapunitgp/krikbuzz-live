@@ -38,7 +38,7 @@ The catalogue indexed 2,773 records in the rolling year from the local Cricsheet
 |IPL tournament centre|Verified locally|Cricsheet event and season|74 matches on file, 70 league and four playoff fixtures. Ten team rows and selection checked.|
 |Points and NRR|Partial|League-only results and [IPL 2026 conditions, clauses 16.10–16.12](https://documents.iplt20.com/bcci/documents/1774265031558_TATA_IPL_2026_Match_Playing_Conditions.pdf#page=32)|All-out allocation, no result, playoff exclusion and revised target tested. Calculated table, no official certification. Other tournament-specific point systems unavailable.|
 |Match centre|Partial|Demo score or historic match record|Featured and player drill-down passed. No unauthorised live delivery feed.|
-|Ball commentary|Partial|Recorded outcomes and model-selected demo labels|Archive timeline rendered. Live model and translations pending.|
+|Ball commentary|Partial|Recorded outcomes and model-selected demo labels|Archive timeline rendered. Live model and translated labels pending.|
 |Batting and bowling|Partial|Recorded deliveries|Checks for byes, illegal balls, non-bowler wickets and penalties. No exhaustive scorebook comparison, maiden or fielding tables.|
 |Toss, ground and officials|Partial|Recorded info fields|Rendered where present. No separate venue reference directory.|
 |Squads and playing XI|Partial|Recorded participants|Eleven participants labeled XI. Substitutions may expand lists. No wider squad inferred.|
@@ -53,8 +53,8 @@ The catalogue indexed 2,773 records in the rolling year from the local Cricsheet
 |Records|Partial|Player aggregates over selected matches|Records page and most wickets tested. One leader per category, no exhaustive tied records.|
 |Archive and filters|Verified locally|Mongo, source JSON and IndexedDB|Search, event, player, gender, IPL and format paths exercised. Pagination, exact-name following and season combinations need broader testing.|
 |News|External link|[ICC news](https://www.icc-cricket.com/news)|Public destination checked. No permission established for editorial syndication.|
-|Statistical AI analysis|Awaiting credentials|Gemini SDK and verified demo facts|No live generation or full archive analysis.|
-|Notifications and favourites|Partial|Mongo profile, subscription and Web Push|Preference persistence tested. Following uses comma-separated exact team names. No device delivery verification.|
+|Statistical AI analysis|Awaiting credentials|Gemini SDK and verified demo facts|On-demand archive highlights use validated fact indexes. Live generation is unverified.|
+|Notifications and favourites|Partial|Mongo profile, subscription and Web Push|Preference persistence tested. Following uses comma-separated exact team names. Edge subscription, delivery with app tab closed and unsubscribe passed. No physical phone verification.|
 |Themes and mobile navigation|Partial|Original React components and CSS|375 and 1280 px widths, touch emulation and dashboard axe scans passed. No physical device or exhaustive theme audit.|
 |Test and multi-day formats|Partial|Recorded innings, declarations, forfeits, follow-on order, draws, ties and computed aggregate leads|Four-innings, threshold and target tests. No automated multi-day match simulator, time-loss model or umpire decisions.|
 |Limited overs|Partial|T20, ODI, T10 simulator options and archival formats|ODI chase and 60-ball tie tested. Imported formats include Test, MDM, ODM, ODI and T20. No T10 historical matches in this snapshot. Super overs displayed when supplied. No independent DLS calculator.|
@@ -64,3 +64,4 @@ The catalogue indexed 2,773 records in the rolling year from the local Cricsheet
 ## Release checks
 
 Run npm run build, npm run test, npm run load and node scripts/browser.mjs after importing the archive. The in-memory catalogue refreshes within five minutes per API process. Reimport after updating older installations. The current design reads a compact projection of the entire imported year per backend, so memory and database access should be measured before expanding to career-length datasets.
+

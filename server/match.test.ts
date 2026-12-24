@@ -197,6 +197,15 @@ test("official routes with isolated replica, real limits and injected moderation
     .set("Authorization", token)
     .send(prefs)
     .expect(200);
+  const [race] = await Promise.all([
+    post("predictions", { ...p, over: 3 }),
+    tick(true),
+  ]);
+  expect([200, 409]).toContain(race.status);
+  const raced = await db("picks").findOne({ over: 3 });
+  if (race.status === 200) expect(raced?.status).toBe("locked");
+  else expect(raced).toBeNull();
+  await post("predictions", { ...p, over: 3 }).expect(409);
   const before = (await app.get("/api/matches")).body[0].seq;
   await mongoose.disconnect();
   await mongoose.connect(env.MONGO_URI!);
@@ -244,7 +253,29 @@ test("official routes with isolated replica, real limits and injected moderation
     .send({ text: "Well played!" })
     .expect(503);
   expect((await fresh.get(base + "/chat")).body.length).toBe(4);
+  // In the isolated replica choose a no-ball as the first delivery of a one-run chase.
+  let seed = before + 2;
+  while (outcome(seed) !== "Nb") seed++;
+  const chase = start(2, 2, 1);
+  await db("state").updateOne(
+    { key: "demo" },
+    { $set: { seq: seed - 1, score: chase } },
+  );
   const relogin = await fresh.post("/api/auth/login").send(user).expect(200);
+  const chasePick = { innings: 2, over: 1, bucket: "0-5", cycle: 2 };
+  const submit = () =>
+    fresh
+      .post(base + "/predictions")
+      .set("Authorization", "Bearer " + relogin.body.token)
+      .send(chasePick);
+  await submit().expect(200);
+  const finish = await tick(true);
+  expect(finish?.score).toMatchObject({ legal: 0, runs: 1, done: true });
+  await submit().expect(409);
+  const settled = await db("picks").findOne({ cycle: 2 });
+  expect(settled).toMatchObject({ status: "settled", points: 10 });
+  await tick(true);
+  expect(await db("picks").findOne({ cycle: 2 })).toEqual(settled);
   const remove = (password: string) =>
     fresh
       .delete("/api/profile")

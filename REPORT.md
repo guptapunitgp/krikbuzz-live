@@ -1,4 +1,6 @@
-# Engineering and evaluation report
+# Earlier engineering report
+
+This file documents earlier builds only. See [current tests](TEST_REPORT.md), [current compliance](HACKATHON_COMPLIANCE.md) and [performance](PERFORMANCE_REPORT.md) for the latest evidence.
 
 ## Local measurements
 
@@ -35,7 +37,7 @@ GET /api/health, GET /api/matches, POST /api/auth/signup (email, password, name)
 
 Each simulator transaction increments the state sequence if due, writes the embedded score, delivery and AI job, and settles picks. Predictions write the same state document to serialize eligibility. Only the next unstarted over is open. The unique key is match, cycle, innings, over and user. Any delivery opens the over. Incomplete final overs settle on actual runs, unplayed overs are void. Totals derive from settled rows across cycles. Ties use correct count then user ID. Users have unique normalized emails. Balls are unique by match and sequence. Chat is indexed by match/time. Archives use unique file IDs and date/series indexes.
 
-A reconnect sends /ws?matchId=demo&since=lastSeq from IndexedDB. Each socket has a cursor and pending map. Redis signals raise the high-water mark. Mongo fills missing ranges in chunks, draining only consecutive deliveries and ignoring duplicates. A 300 ms poll covers missed publications. Socket buffers above 1 MiB trigger disconnect. Non-ball events lack a durable publication outbox. The database remains authoritative.
+A reconnect sends /ws?matchId=demo&since=lastSeq from IndexedDB. Each socket has a cursor and pending map. Redis signals raise the high-water mark. Mongo fills missing ranges in chunks, draining only consecutive deliveries and ignoring duplicates. A 300 ms poll covers missed publications. Socket buffers above 1 MiB trigger disconnect. The current release adds transactional publication records for non-ball events. The database remains authoritative.
 
 The worker leases one job at a time, validates line indexes and summary keys and retries failures. Ask returns a deterministic current-innings fact selected by intent or a refusal, with source identifiers in X-Match-Source. The model cannot supply numeric answers. Intent misclassification remains possible. Moderation checks before persistence. JWT versions revoke sessions on logout. Protect the origin and .env, isolate Redis and Mongo, terminate TLS and configure trusted proxy handling before internet exposure. LocalStorage bearer tokens remain vulnerable to successful XSS.
 
