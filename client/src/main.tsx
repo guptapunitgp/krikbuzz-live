@@ -237,7 +237,7 @@ function App() {
         <Sparkles />
         Ask the match
       </h2>
-      <p>Demo innings · Stored stats · {services.ai}</p>
+      <p>Demo innings · Stored stats · {services.ai}</p><p>Questions may be sent to the configured AI provider. Avoid personal details.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -600,9 +600,9 @@ function App() {
                 disabled={!services.moderation}
                 maxLength={280}
                 aria-label="Message"
-                placeholder="Cheer your team 🏏"
+                placeholder="Cheer your team 🏏" aria-describedby="privacy"
               />
-              <button disabled={!services.moderation}>Send</button>
+              <p id="privacy">Messages are public and stored. AI moderation may send text to Google Gemini. Keep private information out of chat.</p><button disabled={!services.moderation}>Send</button>
               {!services.moderation && (
                 <p role="status">
                   Chat is read-only while moderation is unavailable.
@@ -853,7 +853,13 @@ function App() {
                 >
                   Log out
                 </button>
-                {admin && (
+                <details><summary>Delete my account</summary>
+ <form onSubmit={e=>{e.preventDefault();const f=e.currentTarget;run(async()=>{await api("profile",{password:f.pass.value},"DELETE");delete localStorage.token;delete localStorage.low;delete localStorage.lang;location.reload()})}}>
+ <p>This permanently removes your account, predictions, linked messages and alert subscriptions. Messages saved before account linking may remain.</p>
+ <label>Current password<input name="pass" type="password" autoComplete="current-password" required minLength={8}/></label>
+ <label><input type="checkbox" required/> I understand this cannot be undone.</label>
+ <button>Delete permanently</button></form></details>
+ {admin && (
                   <>
                     <pre>{JSON.stringify(admin, null, 2)}</pre>
                     <button onClick={() => run(() => api("/simulate", {}))}>

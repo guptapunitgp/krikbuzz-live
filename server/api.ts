@@ -129,7 +129,7 @@ export function api(count = () => 0, check = moderate) {
   app.get(base + "/chat", async (_, res) =>
     res.json(
       await db("chat")
-        .find({ matchId: "demo" })
+        .find({ matchId: "demo" },{projection:{user:0}})
         .sort({ time: -1 })
         .limit(80)
         .toArray(),
@@ -149,7 +149,7 @@ export function api(count = () => 0, check = moderate) {
       time: Date.now(),
       name: u.name,
     };
-    await db("chat").insertOne(msg);
+    await db("chat").insertOne({...msg,user:u.id});
     await publish(msg);
     res.json(msg);
   });

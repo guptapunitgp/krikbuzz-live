@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
@@ -81,7 +82,18 @@ export function accounts(app: Express) {
     );
     res.sendStatus(204);
   });
-  app.get("/api/profile", auth, (_, res) =>
+  app.delete("/api/profile",auth,async(req,res)=>{
+ const u=res.locals.user
+ if(!await limit("delete:"+u.id,5,60000))return res.sendStatus(429)
+ const pass=credentials.shape.password.parse(req.body?.password)
+ if(!await bcrypt.compare(pass,u.hash))return res.status(401).json({error:"Incorrect password"})
+ await mongoose.connection.transaction(async session=>{
+ await db("users").deleteOne({id:u.id},{session})
+ for(const table of ["push","picks","chat","outbox"])await db(table).deleteMany({user:u.id},{session})
+ })
+ res.sendStatus(204)
+ })
+ app.get("/api/profile", auth, (_, res) =>
     res.json({ ...identity(res.locals.user), ...res.locals.user.preferences }),
   );
   app.put("/api/profile", auth, async (req, res) => {

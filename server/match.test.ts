@@ -133,7 +133,8 @@ test("official routes with isolated replica, real limits and injected moderation
     .expect(200);
   expect((await app.get("/api/matches")).body[0].id).toBe("demo");
   const p = { innings: 1, over: 2, bucket: "6-10" };
-  await post("predictions", p).expect(200);
+  const submissions=await Promise.all([post("predictions",p),post("predictions",p)])
+ expect(submissions.map(r=>r.status).sort()).toEqual([200,409]);
   await post("predictions", p).expect(409);
   await post("predictions", { ...p, bucket: "bad" }).expect(400);
   while ((await tick(true))!.score.legal < 12) {}
@@ -178,4 +179,11 @@ test("official routes with isolated replica, real limits and injected moderation
     .send({ text: "Well played!" })
     .expect(503);
   expect((await fresh.get(base + "/chat")).body.length).toBe(4);
+const relogin=await fresh.post("/api/auth/login").send(user).expect(200)
+ const remove=(password:string)=>fresh.delete("/api/profile").set("Authorization","Bearer "+relogin.body.token).send({password})
+ await remove("wrongpassword").expect(401)
+ await remove(user.password).expect(204)
+ await fresh.post("/api/auth/login").send(user).expect(401)
+ expect((await fresh.get(base+"/chat")).body).toHaveLength(0)
+ expect(await db("picks").countDocuments()).toBe(0)
 }, 30000);
