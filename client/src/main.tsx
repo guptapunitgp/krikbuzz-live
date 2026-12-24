@@ -59,6 +59,7 @@ const icons = [
   History,
 ];
 function App() {
+  const [pending, loading] = useState(false);
   const [services, service] = useState<any>({}),
     [problem, issue] = useState("");
   useEffect(() => {
@@ -137,6 +138,7 @@ function App() {
         9: "provider",
       } as any
     )[page];
+    loading(!!path);
     const load = () => {
       if (path)
         api(path)
@@ -144,7 +146,7 @@ function App() {
             if (ok) {
               issue("");
               put(page === 9 ? [r] : r);
-              if (page === 8) set(path, r);
+              if (page === 8) void set(path, r).catch(() => {});
             }
           })
           .catch(async () => {
@@ -157,6 +159,9 @@ function App() {
               );
               put(cached || []);
             }
+          })
+          .finally(() => {
+            if (ok) loading(false);
           });
       if (user && [0, 4].includes(page))
         api("/predictions")
@@ -420,7 +425,16 @@ function App() {
         </header>
         <nav>{[0, 13, 9, 8, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map(button)}</nav>
         <h1>{sections[page]}</h1>
-        {problem && <p role="alert">{problem}</p>}
+        {pending && !data.length && (
+          <div role="status" className="skeleton">
+            Loading…
+          </div>
+        )}
+        {problem && (
+          <p role="alert">
+            {problem} <button onClick={() => reload(refresh + 1)}>Retry</button>
+          </p>
+        )}
         {s && page !== 0 && (
           <button className="mini" onClick={() => go(0)}>
             Demo · {s.team} {s.runs}/{s.wickets} ({overs(s.legal)}) · {time}
@@ -620,7 +634,10 @@ function App() {
         )}
         {page === 5 && (
           <article>
-            {!data.length && "No settled predictions yet."}
+            {!pending &&
+              !problem &&
+              !data.length &&
+              "No settled predictions yet."}
             {data.map((x, i) => (
               <p key={i}>
                 #{i + 1} {x.name} {x._id === user?.id ? "(you)" : ""} ·{" "}
@@ -656,14 +673,14 @@ function App() {
                 Messages are public and stored. AI moderation may send text to
                 Google Gemini. Keep private information out of chat.
               </p>
-              <button disabled={!services.moderation}>Send</button>
+              <button disabled={!services.moderation}>Send message</button>
               {!services.moderation && (
                 <p role="status">
                   Chat is read-only while moderation is unavailable.
                 </p>
               )}
             </form>
-            {!data.length && <p>No messages yet</p>}
+            {!pending && !problem && !data.length && <p>No messages yet</p>}
             {data.map((x) => (
               <p key={x._id}>
                 {x.name?.[0]} · {x.name} {clock(x.time)} IST — {x.text}
@@ -725,7 +742,9 @@ function App() {
                     {x.date} · {x.series} · {x.teams?.join(" vs ")} · {x.result}
                   </button>
                 ))}
-                {!data.length && <p>No matches found</p>}
+                {!pending && !problem && !data.length && (
+                  <p>No matches found</p>
+                )}
                 <button disabled={!offset} onClick={() => skip(offset - 1)}>
                   Previous
                 </button>

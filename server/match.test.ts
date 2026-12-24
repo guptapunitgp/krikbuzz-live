@@ -15,7 +15,7 @@ import { api } from "./api";
 import { flush, channel, cache, db, connect, env } from "./db";
 import { tick } from "./match";
 import { register } from "./auth";
-import { batch, describe, moderate, answer, refusal } from "./ai";
+import { selectReport, batch, describe, moderate, answer, refusal } from "./ai";
 test("legal balls, rotation and extras", () => {
   const s = start();
   for (const m of ["Wd", "Nb", "B", "Lb", "1", "4", "6", "W"]) deliver(s, m);
@@ -91,6 +91,20 @@ test("batch output is matched by sequence and missing lines retry", async () => 
   });
   expect(r[2].status).toBe("rejected");
 });
+test("report only accepts three distinct facts from the supplied list", async () => {
+  const f = ["first", "second", "third", "fourth"];
+  expect(await selectReport(f, async () => ({ indices: [3, 2, 0] }))).toEqual([
+    "fourth",
+    "third",
+    "first",
+  ]);
+  await expect(
+    selectReport(f, async () => ({ indices: [1, 1, 2] })),
+  ).rejects.toThrow();
+  await expect(
+    selectReport(f, async () => ({ indices: [1, 2, 4] })),
+  ).rejects.toThrow();
+});
 const name = "test_" + crypto.randomUUID();
 afterAll(async () => {
   if (mongoose.connection.name === name)
@@ -139,7 +153,9 @@ test("official routes with isolated replica, real limits and injected moderation
       .set("Authorization", token)
       .send(body);
   await app.post(base + "/simulate").expect(401);
-  await post("simulate").expect(403); await app.get("/api/admin").set("Authorization",token).expect(403);await app.post("/api/admin/import").set("Authorization",token).expect(403);
+  await post("simulate").expect(403);
+  await app.get("/api/admin").set("Authorization", token).expect(403);
+  await app.post("/api/admin/import").set("Authorization", token).expect(403);
   await register({ ...user, email: "admin@example.com" }, "admin");
   const a = await app
     .post("/api/auth/login")
@@ -148,10 +164,13 @@ test("official routes with isolated replica, real limits and injected moderation
     .post(base + "/simulate")
     .set("Authorization", "Bearer " + a.body.token)
     .expect(200);
-  const health=await app.get("/api/admin").set("Authorization","Bearer "+a.body.token).expect(200)
- expect(health.body).toMatchObject({cycle:1,seq:1,simulator:"Active"})
- expect(health.text).not.toContain(env.JWT_SECRET)
- expect((await app.get("/api/matches")).body[0].id).toBe("demo");
+  const health = await app
+    .get("/api/admin")
+    .set("Authorization", "Bearer " + a.body.token)
+    .expect(200);
+  expect(health.body).toMatchObject({ cycle: 1, seq: 1, simulator: "Active" });
+  expect(health.text).not.toContain(env.JWT_SECRET);
+  expect((await app.get("/api/matches")).body[0].id).toBe("demo");
   const p = { innings: 1, over: 2, bucket: "6-10" };
   const submissions = await Promise.all([
     post("predictions", p),

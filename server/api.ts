@@ -1,4 +1,7 @@
-import {operations,incident,startImport} from "./operations";import { explore } from "./explore";
+import { inningsAnalysis } from "../packages/shared/cricket";
+import { selectReport } from "./ai";
+import { operations, incident, startImport } from "./operations";
+import { explore } from "./explore";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -211,6 +214,31 @@ export function api(count = () => 0, check = moderate) {
         .toArray(),
     );
   });
+  app.post("/api/archive/:file/report", auth, async (req, res) => {
+    const file = z
+      .string()
+      .regex(/^\d+\.json$/)
+      .parse(req.params.file);
+    const index = z.int().min(0).max(30).parse(req.body?.index);
+    const m = await db("archive").findOne({ file });
+    if (!m?.innings[index]) return res.sendStatus(404);
+    if (m.reports?.[index]) return res.json(m.reports[index]);
+    const verified = inningsAnalysis(m.innings[index]);
+    if (verified.length < 3)
+      return res.status(422).json({ error: "Insufficient innings data" });
+    if (!(await limit("report:" + res.locals.user.id, 4, 60000)))
+      return res.sendStatus(429);
+    const report = await selectReport(verified);
+    const key = "reports." + index;
+    await db("archive").updateOne(
+      { file, [key]: { $exists: false } },
+      { $set: { [key]: report } },
+    );
+    res.json(
+      (await db("archive").findOne({ file }, { projection: { reports: 1 } }))!
+        .reports[index],
+    );
+  });
   app.get("/api/archive/:file", async (req, res) =>
     res.json(await db("archive").findOne({ file: req.params.file })),
   );
@@ -239,13 +267,15 @@ export function api(count = () => 0, check = moderate) {
     });
     res.sendStatus(204);
   });
-  app.post("/api/admin/import",auth,admin,async(_,res)=>{
- if(!await startImport())return res.status(409).json({error:"Archive source missing or busy"})
- res.status(202).json({status:"started"})
- })
- app.get("/api/admin", auth, admin, async (_, res) =>
+  app.post("/api/admin/import", auth, admin, async (_, res) => {
+    if (!(await startImport()))
+      return res.status(409).json({ error: "Archive source missing or busy" });
+    res.status(202).json({ status: "started" });
+  });
+  app.get("/api/admin", auth, admin, async (_, res) =>
     res.json({
-      ...await operations(),connections: count(),
+      ...(await operations()),
+      connections: count(),
       redis: cache.isReady,
       queue: await db("jobs").countDocuments(),
       ai: !!(env.GEMINI_API_KEY || env.OLLAMA_MODEL),
@@ -281,7 +311,8 @@ export function api(count = () => 0, check = moderate) {
     if (res.headersSent) return res.destroy();
     const status =
       e.code === 11000 ? 409 : e instanceof z.ZodError ? 400 : e.status || 500;
-    if(status===500)incident("API failure"); if (status === 500) log.error({ kind: e.name }, "Request failed");
+    if (status === 500) incident("API failure");
+    if (status === 500) log.error({ kind: e.name }, "Request failed");
     res.status(status).json({
       error:
         e.code === 11000

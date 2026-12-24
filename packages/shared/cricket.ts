@@ -66,6 +66,7 @@ export function inningsCard(x: any) {
         (m) => a.r >= m && a.r - n < m,
       );
       events.push({
+        over: o.over + 1,
         wicket: !!d.wickets,
         runs,
         balls,
@@ -263,4 +264,51 @@ export function longFormState(innings: any[], index: number, days?: number) {
   const mayFollow =
     index === 1 && threshold !== undefined && -delta >= threshold;
   return { delta, followOn, target, mayFollow };
+}
+
+export function inningsAnalysis(x: any) {
+  const c = inningsCard(x);
+  const top = [...c.bat].sort((a, b) => b.r - a.r)[0],
+    bowler = [...c.bowl].sort((a, b) => b.w - a.w || a.r - b.r)[0];
+  const peak = Math.max(0, ...c.overs);
+  const facts = [
+    c.team +
+      " made " +
+      c.runs +
+      " for " +
+      c.wickets +
+      " from " +
+      c.balls +
+      " legal balls.",
+  ];
+  if (top?.r)
+    facts.push(top.name + " scored " + top.r + " from " + top.b + " balls.");
+  if (bowler?.w)
+    facts.push(bowler.name + " took " + bowler.w + " for " + bowler.r + ".");
+  if (peak)
+    facts.push(
+      "Over " +
+        (c.overs.indexOf(peak) + 1) +
+        " produced " +
+        peak +
+        " runs, the innings peak.",
+    );
+  if (c.stands.length)
+    facts.push("The largest stand was " + Math.max(...c.stands) + " runs.");
+  const pp = x.powerplays?.find(
+    (p: any) => p.type === "mandatory" && p.from === 0.1,
+  );
+  if (
+    pp &&
+    Number(pp.to) % 1 > 0 &&
+    Math.round((Number(pp.to) % 1) * 10) === 6 &&
+    c.overs.length > Math.floor(pp.to)
+  ) {
+    facts.push(
+      "Mandatory powerplay: " +
+        c.overs.slice(0, Math.floor(pp.to) + 1).reduce((a, b) => a + b, 0) +
+        " runs.",
+    );
+  }
+  return facts;
 }

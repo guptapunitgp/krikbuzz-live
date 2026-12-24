@@ -34,7 +34,8 @@ export async function connect() {
       Object.fromEntries(fields.split(" ").map((x) => [x, 1 as const])),
       { unique: true },
     );
-  await db("incidents").createIndex({at:1},{expireAfterSeconds:604800});await db("outbox").createIndex({ due: 1 });
+  await db("incidents").createIndex({ at: 1 }, { expireAfterSeconds: 604800 });
+  await db("outbox").createIndex({ due: 1 });
   await db("instances").createIndex({ seen: 1 }, { expireAfterSeconds: 60 });
   await db("users").createIndex({ id: 1 }, { unique: true });
   await db("balls").createIndex({ "score.done": 1, seq: -1 });

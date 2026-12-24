@@ -249,3 +249,21 @@ export async function work() {
     }
   }
 }
+
+export async function selectReport(facts: string[], call = model) {
+  const result = await call(
+    'Select the three most informative distinct cricket facts. Return {"indices":[0,1,2]} with zero-based indices only. Do not generate text.',
+    facts,
+  );
+  const ids = z
+    .array(
+      z
+        .int()
+        .min(0)
+        .max(facts.length - 1),
+    )
+    .length(3)
+    .parse(result.indices);
+  if (new Set(ids).size !== 3) throw unavailable();
+  return ids.map((i) => facts[i]);
+}

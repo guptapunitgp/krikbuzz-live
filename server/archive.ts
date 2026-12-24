@@ -1,5 +1,7 @@
 import { digest } from "../packages/shared/cricket";
-import mongoose from "mongoose"; import {enqueue} from "./db"; import { z } from "zod";
+import mongoose from "mongoose";
+import { enqueue } from "./db";
+import { z } from "zod";
 import AdmZip from "adm-zip";
 import { db, env, limit } from "./db";
 export async function ingest(path: string) {
@@ -73,9 +75,13 @@ export async function real() {
       ? { ...cached, status: "Refresh unavailable · last known scores" }
       : { status: "Provider unavailable" };
   try {
-    const usage=await db("usage").findOneAndUpdate({_id:new Date().toISOString().slice(0,10)},{$inc:{provider:1}},{upsert:true,returnDocument:"after"})
- if(usage!.provider>96)throw Error("Daily limit")
- const r = await fetch(
+    const usage = await db("usage").findOneAndUpdate(
+      { _id: new Date().toISOString().slice(0, 10) },
+      { $inc: { provider: 1 } },
+      { upsert: true, returnDocument: "after" },
+    );
+    if (usage!.provider > 96) throw Error("Daily limit");
+    const r = await fetch(
       "https://api.cricapi.com/v1/currentMatches?offset=0&apikey=" +
         encodeURIComponent(env.CRICKET_KEY),
       { signal: AbortSignal.timeout(5000) },
@@ -126,10 +132,22 @@ export async function real() {
         date: m.date,
       })),
     };
-    await mongoose.connection.transaction(async session=>{
- await col.updateOne({key:"real"},{$set:snapshot},{session,upsert:true})
- await enqueue({type:"provider",matchId:"demo",source:"CricketData",time:snapshot.time},session)
- })
+    await mongoose.connection.transaction(async (session) => {
+      await col.updateOne(
+        { key: "real" },
+        { $set: snapshot },
+        { session, upsert: true },
+      );
+      await enqueue(
+        {
+          type: "provider",
+          matchId: "demo",
+          source: "CricketData",
+          time: snapshot.time,
+        },
+        session,
+      );
+    });
     return snapshot;
   } catch {
     return cached

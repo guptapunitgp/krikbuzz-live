@@ -1,7 +1,11 @@
 import { useState, useEffect } from "react";
 import { get, set } from "idb-keyval";
 import { api } from "./live";
-import { inningsCard, longFormState } from "../../packages/shared/cricket";
+import {
+  inningsAnalysis,
+  inningsCard,
+  longFormState,
+} from "../../packages/shared/cricket";
 import { overs } from "../../server/engine";
 const defaults = {
   group: "All",
@@ -300,6 +304,53 @@ function Profile({ p, people, team }: any) {
     </section>
   );
 }
+function Insights({ x, m, index }: any) {
+  const [report, show] = useState<string[] | undefined>(m.reports?.[index]);
+  const [busy, wait] = useState(false),
+    [err, fail] = useState("");
+  const facts = inningsAnalysis(x);
+  return (
+    <details>
+      <summary>Innings analysis</summary>
+      {facts.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {report ? (
+        <>
+          <h3>AI-selected highlights</h3>
+          {report.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </>
+      ) : (
+        facts.length >= 3 && (
+          <button
+            disabled={busy}
+            onClick={async () => {
+              if (!localStorage.token)
+                return fail("Sign in to request AI highlights.");
+              wait(true);
+              fail("");
+              try {
+                const selected = await api("archive/" + m.file + "/report", {
+                  index,
+                });
+                show(selected);
+              } catch (e: any) {
+                fail(e.message);
+              } finally {
+                wait(false);
+              }
+            }}
+          >
+            {busy ? "Selecting…" : "Select three highlights with AI"}
+          </button>
+        )
+      )}
+      <p role="status">{err}</p>
+    </details>
+  );
+}
 export function Historical({ m, Replay }: any) {
   const info = m.info || {},
     [key, setKey] = useState(false),
@@ -430,6 +481,7 @@ export function Historical({ m, Replay }: any) {
           </table>
           <p>Fall of wickets · {card.fall.join(", ") || "None"}</p>
           <p>Partnership runs · {card.stands.join(" · ")}</p>
+          <Insights x={x} m={m} index={index} />
           <h2>Score progression</h2>
           {card.events.length > 0 && (
             <svg
@@ -476,6 +528,23 @@ export function Historical({ m, Replay }: any) {
               )}
             </svg>
           )}
+          <details>
+            <summary>Run rate by over</summary>
+            {card.events
+              .filter(
+                (e: any, i: number) => card.events[i + 1]?.over !== e.over,
+              )
+              .map((e: any) => (
+                <p key={e.over}>
+                  Over {e.over} · {numbers(e.runs, e.balls, 6)} per six balls{" "}
+                  <meter
+                    min="0"
+                    max={Math.max(20, (6 * e.runs) / Math.max(1, e.balls))}
+                    value={(6 * e.runs) / Math.max(1, e.balls)}
+                  />
+                </p>
+              ))}
+          </details>
           <h2>Innings comparison</h2>
           {m.innings.map((i: any, n: number) => {
             const c = inningsCard(i);

@@ -31,6 +31,15 @@ for (const channel of ["chrome", "msedge"]) {
     p.setDefaultTimeout(9000);
     await p.locator(".featured button").first().click();
     await p.waitForSelector(".motion");
+    await p.getByLabel("Search type").selectOption("Players");
+    await p.getByLabel("Global search").fill("Kohli");
+    await p.getByRole("button", { name: "Search", exact: true }).click();
+    await p.locator(".list").first().waitFor();
+    assert(
+      (await p.locator(".list").first().innerText())
+        .toLowerCase()
+        .includes("kohli"),
+    );
     await p.locator("aside button").nth(13).click();
     await p.getByRole("button", { name: "IPL", exact: true }).click();
     await p.getByText("IPL · League standings").waitFor();
@@ -47,6 +56,16 @@ for (const channel of ["chrome", "msedge"]) {
     await p.getByText(/Runs per six balls/).waitFor();
     await p.locator(".fixture").first().click();
     await p.getByText("Innings comparison").waitFor();
+    await p.getByText("Innings analysis", { exact: true }).click();
+    await p
+      .getByText(/largest stand/)
+      .first()
+      .waitFor();
+    await p.getByText("Run rate by over", { exact: true }).click();
+    await p
+      .getByText(/Over 1 · /)
+      .first()
+      .waitFor();
     await p.getByLabel("Highlights only").check();
     await p.getByText("← Back", { exact: true }).click();
     await p.getByRole("button", { name: "Women", exact: true }).click();
