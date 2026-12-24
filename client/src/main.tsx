@@ -1,4 +1,4 @@
-import { Store } from "./Store";
+import {Operations} from "./Operations";import { Store } from "./Store";
 import { Featured, Historical, Explore } from "./Explore";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -861,10 +861,7 @@ function App() {
  <button>Delete permanently</button></form></details>
  {admin && (
                   <>
-                    <pre>{JSON.stringify(admin, null, 2)}</pre>
-                    <button onClick={() => run(() => api("/simulate", {}))}>
-                      Add delivery
-                    </button>
+                    <Operations data={admin} refresh={()=>reload(refresh+1)} chat={()=>go(6)}/>
                   </>
                 )}
               </>

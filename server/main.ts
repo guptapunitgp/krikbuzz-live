@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import {heartbeat,incident} from "./operations";import {real} from "./archive"; import { createServer } from "node:http";
 import mongoose from "mongoose";
 import { api } from "./api";
 import { hub } from "./hub";
@@ -33,12 +33,14 @@ async function loop(fn: () => Promise<void>, ms: number) {
     try {
       await fn();
     } catch (e: any) {
-      log.error({ kind: e.name, code: e.code }, "Worker retry");
+      incident("Worker retry");log.error({ kind: e.name, code: e.code }, "Worker retry");
     }
     await new Promise((r) => setTimeout(r, ms));
   }
 }
-if (room) void loop(() => flush(room!.event), 90);
+void loop(()=>heartbeat(role,room?.peers.size||0),5000)
+ if(["sim","all"].includes(role)&&env.CRICKET_KEY&&env.CRICKET_AUTHORIZED==="true")void loop(async()=>{await real()},60000)
+ if (room) void loop(() => flush(room!.event), 90);
 if (["all", "sim"].includes(role))
   void loop(async () => {
     const ball = await tick();

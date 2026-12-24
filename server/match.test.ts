@@ -139,7 +139,7 @@ test("official routes with isolated replica, real limits and injected moderation
       .set("Authorization", token)
       .send(body);
   await app.post(base + "/simulate").expect(401);
-  await post("simulate").expect(403);
+  await post("simulate").expect(403); await app.get("/api/admin").set("Authorization",token).expect(403);await app.post("/api/admin/import").set("Authorization",token).expect(403);
   await register({ ...user, email: "admin@example.com" }, "admin");
   const a = await app
     .post("/api/auth/login")
@@ -148,7 +148,10 @@ test("official routes with isolated replica, real limits and injected moderation
     .post(base + "/simulate")
     .set("Authorization", "Bearer " + a.body.token)
     .expect(200);
-  expect((await app.get("/api/matches")).body[0].id).toBe("demo");
+  const health=await app.get("/api/admin").set("Authorization","Bearer "+a.body.token).expect(200)
+ expect(health.body).toMatchObject({cycle:1,seq:1,simulator:"Active"})
+ expect(health.text).not.toContain(env.JWT_SECRET)
+ expect((await app.get("/api/matches")).body[0].id).toBe("demo");
   const p = { innings: 1, over: 2, bucket: "6-10" };
   const submissions = await Promise.all([
     post("predictions", p),

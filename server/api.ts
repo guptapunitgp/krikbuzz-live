@@ -1,4 +1,4 @@
-import { explore } from "./explore";
+import {operations,incident,startImport} from "./operations";import { explore } from "./explore";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -239,9 +239,13 @@ export function api(count = () => 0, check = moderate) {
     });
     res.sendStatus(204);
   });
-  app.get("/api/admin", auth, admin, async (_, res) =>
+  app.post("/api/admin/import",auth,admin,async(_,res)=>{
+ if(!await startImport())return res.status(409).json({error:"Archive source missing or busy"})
+ res.status(202).json({status:"started"})
+ })
+ app.get("/api/admin", auth, admin, async (_, res) =>
     res.json({
-      connections: count(),
+      ...await operations(),connections: count(),
       redis: cache.isReady,
       queue: await db("jobs").countDocuments(),
       ai: !!(env.GEMINI_API_KEY || env.OLLAMA_MODEL),
@@ -277,7 +281,7 @@ export function api(count = () => 0, check = moderate) {
     if (res.headersSent) return res.destroy();
     const status =
       e.code === 11000 ? 409 : e instanceof z.ZodError ? 400 : e.status || 500;
-    if (status === 500) log.error({ kind: e.name }, "Request failed");
+    if(status===500)incident("API failure"); if (status === 500) log.error({ kind: e.name }, "Request failed");
     res.status(status).json({
       error:
         e.code === 11000
