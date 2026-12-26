@@ -1,6 +1,16 @@
 # Deployment guide
 
-No public deployment or verified public URL exists. [Render free services](https://render.com/docs/free) can spin down after 15 minutes without inbound traffic. [Railway free hosting](https://docs.railway.com/pricing) is intended for apps that can sleep. The local Railway sign-in failed. No persistent zero-cost public database, Redis service and uninterrupted compute allocation were verified. Avoid paid plans and keep-alive workarounds.
+## Vercel frontend and Render backend
+
+The [public frontend](https://krikbuzz-live-nine-beta.vercel.app) serves archive recaps and official links until the backend is connected. Chrome verified HTTP 200, playback and channel links. This was a static CLI upload. Git pushes do not automatically replace it.
+
+1. Grant the Render GitHub app access to the private repository and [open the Render blueprint](https://render.com/deploy?repo=https://github.com/guptapunitgp/krikbuzz-live). Verify a single free Docker service and no payment method. Stop if billing is required.
+2. Enter MONGO_URI privately using a dedicated free MongoDB replica set with sufficient capacity. Permit the service outbound addresses. The blueprint generates JWT_SECRET and sets ORIGIN to the exact Vercel address. Keep optional service secrets on Render only. A new database needs a separate archive import. Check capacity first.
+3. Verify /api/health and /api/matches on the actual Render HTTPS URL. Add the frontend hostname to Firebase authorized domains if enabling Google sign-in.
+4. Link the repository root to the existing krikbuzz-live Vercel Hobby project. Set VITE_API_ORIGIN to the verified public Render HTTPS origin, without a path. Redeploy using vercel.json. Only this public address belongs in the frontend environment. For CLI uploads, build with npm run build:vercel and deploy client/dist as static files to the same project.
+5. Validate sign-in and a WebSocket upgrade to /ws from the deployed frontend, delivery recovery and profile persistence after restart. For local split testing set TEST_SPLIT=1 and run node tests/browser/workflows.mjs. Ports 4200 and 4201 must be available.
+
+ [Render free services](https://render.com/docs/free) can spin down after 15 minutes without inbound traffic. [Railway free hosting](https://docs.railway.com/pricing) is intended for apps that can sleep. The local Railway sign-in failed. No persistent zero-cost public database, Redis service and uninterrupted compute allocation were verified. Avoid paid plans and keep-alive workarounds.
 
 ## Windows development
 

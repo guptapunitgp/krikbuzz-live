@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { languages, buckets, modes } from "../../packages/shared";
 import { rate, overs } from "../../packages/shared/format";
+import { awaitingBackend } from "./services/origin";
 import { api, useLive } from "./services/live";
 import { get, set } from "idb-keyval";
 import "./styles/style.css";
@@ -1172,4 +1173,24 @@ function Replay({ rows }: { rows: string[] }) {
   );
 }
 document.body.classList.toggle("light", localStorage.theme === "light");
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  awaitingBackend ? (
+    <main style={{ maxWidth: 880, margin: "auto", padding: "24px 16px" }}>
+      <Brand />
+      <h1>Match recaps</h1>
+      <p role="status">
+        Live scores, accounts and fan chat are unavailable until the match
+        server is connected. Watch archive recaps or visit the official channels
+        below.
+      </p>
+      <Videos />
+      <p>
+        <a href="https://www.icc-cricket.com/news">ICC cricket news ↗</a> ·
+        Match data from <a href="https://cricsheet.org/">Cricsheet</a> (
+        <a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By</a>)
+      </p>
+    </main>
+  ) : (
+    <App />
+  ),
+);

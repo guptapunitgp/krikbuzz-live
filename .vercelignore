@@ -1,0 +1,14 @@
+.env*
+.local
+.git
+evidence
+*.log
+*.zip
+node_modules
+client/dist
+server
+scripts
+tests
+load-tests
+docs
+config

@@ -13,7 +13,7 @@ Krikbuzz Live brings the score, delivery history, match questions and fan partic
 3. **Explain the chase.** Show the scorecard, recent overs and required rate together. Ask the Match answers supported questions using recorded innings facts.
 4. **Let fans rejoin fairly.** Check predictions against the server’s match state, settle them from recorded outcomes and keep moderated chat alongside the action.
 
-**What works today.** In two local tests, 50 clients received all 12 expected deliveries each, including 20 clients that reconnected. The live experience uses a simulation called `demo`. The historical archive uses [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Public deployment, authorized live coverage and the time real fans need to catch up remain unverified.
+**What works today.** In two local tests, 50 clients received all 12 expected deliveries each, including 20 clients that reconnected. The live experience uses a simulation called `demo`. The historical archive uses [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). [Vercel](https://krikbuzz-live-nine-beta.vercel.app) currently serves archive recaps and official links. Public backend deployment, authorized live coverage and the time real fans need to catch up remain unverified.
 
 ## Where we go next
 
@@ -62,7 +62,7 @@ Development uses the local MongoDB replica on 27191, the database in .local/mong
 
 ## Configured deployment
 
-Use `npm run build` followed by `npm start` to use the connection settings in .env. This mode may target a separate database. For Docker create .env from config/env.example with a random JWT_SECRET of at least 32 characters and ORIGIN=http://localhost:4100. Run `docker compose build api` then `docker compose up -d`. Compose supplies MONGO_URI and REDIS_URL, two API nodes, simulator, AI worker and internal data services. Ports bind to loopback. The two-node stack passed a local Docker runtime test. Use separate ports or stop local services before Compose. No automatic public deployment. [Render free service sleep](https://render.com/docs/free) precludes guaranteeing a continuous demo. A persistent self-hosted computer with existing connectivity, TLS reverse proxy, WebSocket upgrade support and matching HTTPS ORIGIN is an option. No verified free public always-on host or public URL.
+Use `npm run build` followed by `npm start` to use the connection settings in .env. This mode may target a separate database. For Docker create .env from config/env.example with a random JWT_SECRET of at least 32 characters and ORIGIN=http://localhost:4100. Run `docker compose build api` then `docker compose up -d`. Compose supplies MONGO_URI and REDIS_URL, two API nodes, simulator, AI worker and internal data services. Ports bind to loopback. The two-node stack passed a local Docker runtime test. Use separate ports or stop local services before Compose. No automatic public deployment. [Render free service sleep](https://render.com/docs/free) precludes guaranteeing a continuous demo. A persistent self-hosted computer with existing connectivity, TLS reverse proxy, WebSocket upgrade support and matching HTTPS ORIGIN is an option. No verified free always-on backend.
 
 ## Accounts and demo
 

@@ -6,4 +6,4 @@ client/dist
 .git
 
 .env.*
-
+.vercel

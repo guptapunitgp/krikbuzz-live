@@ -1,3 +1,4 @@
+import { apiOrigin } from "../services/origin";
 import { useEffect, useState } from "react";
 import "../styles/news.css";
 type Feed = {
@@ -21,7 +22,7 @@ export function News() {
     const controller = new AbortController();
     async function read() {
       try {
-        const r = await fetch("/api/news", {
+        const r = await fetch(apiOrigin + "/api/news", {
           signal: AbortSignal.any([
             controller.signal,
             AbortSignal.timeout(15000),

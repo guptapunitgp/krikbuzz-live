@@ -1,3 +1,4 @@
+import { apiOrigin } from "../services/origin";
 import { useState, useRef, useEffect } from "react";
 import {
   Send,
@@ -132,7 +133,8 @@ export function ChatRoom({
             {x.media ? (
               <img
                 className="chatmedia"
-                src={"/api/matches/demo/chat/media/" + x._id}
+                crossOrigin="anonymous"
+                src={apiOrigin + "/api/matches/demo/chat/media/" + x._id}
                 alt={x.text}
                 loading="lazy"
                 onLoad={() => {

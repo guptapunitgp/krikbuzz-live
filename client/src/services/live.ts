@@ -1,3 +1,4 @@
+import { apiOrigin } from "./origin";
 import { useState, useEffect } from "react";
 import { get, set } from "idb-keyval";
 export class ApiError extends Error {
@@ -15,7 +16,7 @@ export async function api(
 ) {
   const token = localStorage.token;
   const r = await fetch(
-    "/api/" + (path.startsWith("/") ? "matches/demo" : "") + path,
+    apiOrigin + "/api/" + (path.startsWith("/") ? "matches/demo" : "") + path,
     {
       method,
       signal: AbortSignal.timeout(25000),
@@ -76,7 +77,7 @@ export function useLive() {
       connecting = false;
       if (disposed || !navigator.onLine) return;
       ws = new WebSocket(
-        location.origin.replace("http", "ws") +
+        apiOrigin.replace("http", "ws") +
           "/ws?matchId=demo&since=" +
           (rows.at(-1)?.seq || 0),
       );

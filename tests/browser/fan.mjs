@@ -23,7 +23,11 @@ try {
     await p.getByLabel("Email", { exact: true }).fill(email);
     await p.getByLabel("Password", { exact: true }).fill(password);
   };
-  await p.goto("http://localhost:4200");
+  await p.goto(
+    process.env.TEST_SPLIT === "1"
+      ? "http://localhost:4201"
+      : "http://localhost:4200",
+  );
   await btn("Sign in");
   if (useFirefox)
     await p.getByText("Continue with Google", { exact: true }).waitFor();

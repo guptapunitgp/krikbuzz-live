@@ -3,7 +3,13 @@ import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { chromium } from "playwright";
 import { setTimeout as delay } from "node:timers/promises";
-const origin = "http://localhost:4200";
+import express from "express";
+import { build } from "vite";
+const backend = "http://localhost:4200";
+const split = process.env.TEST_SPLIT === "1";
+const origin = split ? "http://localhost:4201" : backend;
+let frontend;
+
 const rs = await MongoMemoryReplSet.create({
   binary: { version: "7.0.24" },
   replSet: { count: 1, storageEngine: "wiredTiger" },
@@ -29,6 +35,18 @@ const env = {
 };
 let child, browser;
 try {
+  if (split) {
+    await build({
+      root: "client",
+      mode: "vercel",
+      logLevel: "error",
+      define: { "import.meta.env.VITE_API_ORIGIN": JSON.stringify(backend) },
+      build: { outDir: "../.local/split-ui" },
+    });
+    frontend = express()
+      .use(express.static(".local/split-ui"))
+      .listen(4201, "localhost");
+  }
   const args = ["--import", "tsx", "server/main.ts"];
   execFileSync(process.execPath, [...args, "--seed"], { env });
   child = spawn(process.execPath, args, {
@@ -40,7 +58,7 @@ try {
     await delay(500);
     if (child.exitCode !== null) throw Error("Test server stopped");
     if (
-      await fetch(origin)
+      await fetch(backend)
         .then((r) => r.ok)
         .catch(() => false)
     )
@@ -49,7 +67,14 @@ try {
   browser = await chromium.launch({ channel: "chrome" });
   const p = await browser.newPage();
   p.setDefaultTimeout(10000);
+  const stream = split
+    ? p.waitForEvent("websocket", (ws) =>
+        ws.url().startsWith("ws://localhost:4200/ws?"),
+      )
+    : null;
   await p.goto(origin);
+  if (stream)
+    await (await stream).waitForEvent("framereceived", { timeout: 15000 });
   await p.locator(".account").click();
   await p.getByLabel("Email", { exact: true }).fill(env.ADMIN_EMAIL);
   await p.getByLabel("Password", { exact: true }).fill(env.ADMIN_PASSWORD);
@@ -77,5 +102,6 @@ try {
 } finally {
   await browser?.close();
   child?.kill();
+  frontend?.close();
   await rs.stop();
 }
