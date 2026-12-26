@@ -7,7 +7,12 @@ try {
   const library = await Promise.all(
     ["1415755", "1473511", "1455615"].map(async (id) => {
       const m = await (
-        await fetch("http://localhost:4100/api/archive/" + id + ".json")
+        await fetch(
+          (process.env.TEST_ORIGIN || "http://127.0.0.1:4110") +
+            "/api/archive/" +
+            id +
+            ".json",
+        )
       ).json();
       const frames = m.innings.flatMap((i, n) => {
         let runs = 0,

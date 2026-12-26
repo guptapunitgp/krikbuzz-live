@@ -1,6 +1,6 @@
-import { connect, db, env } from "../server/db";
-import { moderate, answer, batch } from "../server/ai";
-import { facts } from "../server/engine";
+import { connect, db, env } from "../server/infra/db";
+import { moderate, answer, batch } from "../server/integrations/ai";
+import { facts } from "../server/cricket/engine";
 import assert from "node:assert/strict";
 if (!env.GEMINI_API_KEY || env.GEMINI_BILLING_DISABLED !== "true")
   throw Error("Requires an explicitly confirmed unbilled project");

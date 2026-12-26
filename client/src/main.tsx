@@ -1,11 +1,11 @@
-import { Videos } from "./Videos";
+import { Videos } from "./components/Videos";
 import { Clapperboard } from "lucide-react";
-import { MatchHeader } from "./MatchHeader";
+import { MatchHeader } from "./components/MatchHeader";
 import { Search, CircleUserRound } from "lucide-react";
-import { labels } from "./languages";
-import { Operations } from "./Operations";
-import { Store } from "./Store";
-import { Featured, Historical, Explore } from "./Explore";
+import { labels } from "./i18n/languages";
+import { Operations } from "./components/Operations";
+import { Store } from "./components/Store";
+import { Featured, Historical, Explore } from "./components/Explore";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -24,14 +24,14 @@ import {
   Target,
 } from "lucide-react";
 import { languages, buckets, modes } from "../../packages/shared";
-import { rate, overs } from "../../server/engine";
-import { api, useLive } from "./live";
+import { rate, overs } from "../../packages/shared/format";
+import { api, useLive } from "./services/live";
 import { get, set } from "idb-keyval";
-import "./style.css";
-import "./match.css";
-import "./polish.css";
-import "./sections.css";
-import { Panels, Figures } from "./LivePanels";
+import "./styles/style.css";
+import "./styles/match.css";
+import "./styles/polish.css";
+import "./styles/sections.css";
+import { Panels, Figures } from "./components/LivePanels";
 import { House, CalendarDays } from "lucide-react";
 const clock = (time: number) =>
   new Date(time).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
@@ -76,7 +76,7 @@ function Brand() {
     </span>
   );
 }
-const GoogleButton = React.lazy(() => import("./GoogleButton"));
+const GoogleButton = React.lazy(() => import("./components/GoogleButton"));
 function App() {
   const [pending, loading] = useState(false);
   const [services, service] = useState<any>({}),

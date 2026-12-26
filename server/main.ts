@@ -1,14 +1,14 @@
-import { heartbeat, incident } from "./operations";
-import { real } from "./archive";
+import { heartbeat, incident } from "./infra/operations";
+import { real } from "./cricket/archive";
 import { createServer } from "node:http";
 import mongoose from "mongoose";
-import { api } from "./api";
-import { hub } from "./hub";
-import { env, connect, cache, log, flush } from "./db";
-import { tick } from "./match";
-import { work } from "./ai";
-import { notify } from "./push";
-import { register } from "./auth";
+import { api } from "./transport/api";
+import { hub } from "./transport/hub";
+import { env, connect, cache, log, flush } from "./infra/db";
+import { tick } from "./cricket/match";
+import { work } from "./integrations/ai";
+import { notify } from "./integrations/push";
+import { register } from "./auth/auth";
 
 await connect();
 if (process.argv.includes("--seed")) {
@@ -27,7 +27,28 @@ let room: Awaited<ReturnType<typeof hub>> | undefined;
 const server = createServer(api(() => room?.peers.size || 0));
 if (["all", "api"].includes(role)) {
   room = await hub(server);
-  server.listen(Number(env.PORT || 4100), () => log.info("Match centre ready"));
+  const port = Number(env.PORT || 4100);
+  server.once("error", (err: NodeJS.ErrnoException) => {
+    log.error(
+      err.code === "EADDRINUSE"
+        ? "Port " +
+            port +
+            " is already in use. Check http://localhost:" +
+            port +
+            "/api/health before starting another server."
+        : "Server startup failed: " + err.code,
+    );
+    process.exit(1);
+  });
+  server.listen(
+    port,
+    env.KRIKBUZZ_LOCAL === "1" ? "127.0.0.1" : undefined,
+    () => log.info("Match centre ready at " + env.ORIGIN),
+  );
+}
+let localCleanup: (() => Promise<void>) | undefined;
+export function onLocalStop(cleanup: () => Promise<void>) {
+  localCleanup = cleanup;
 }
 let stopping = false;
 async function loop(fn: () => Promise<void>, ms: number) {
@@ -67,5 +88,6 @@ for (const signal of ["SIGINT", "SIGTERM"])
     server.close();
     if (cache.isOpen) cache.destroy();
     await mongoose.disconnect();
+    await localCleanup?.();
     process.exit();
   });

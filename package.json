@@ -3,9 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx server/main.ts",
+    "dev": "node --import tsx scripts/dev.mjs",
+    "start": "tsx server/main.ts",
+    "db:local": "node scripts/local.mjs",
+    "test:ui": "node tests/browser/browser.mjs",
     "build": "tsc --noEmit && vite build client",
     "test": "vitest run",
+    "archive:import": "node --import tsx scripts/local-archive.mjs import",
+    "archive:audit": "node --import tsx scripts/local-archive.mjs audit",
     "load": "tsx load-tests/run.ts"
   },
   "dependencies": {

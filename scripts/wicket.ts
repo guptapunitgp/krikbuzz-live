@@ -1,11 +1,11 @@
 import { chromium } from "playwright";
 import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
-import { connect, env, db, cache } from "../server/db";
-import { api } from "../server/api";
-import { notify } from "../server/push";
-import { tick } from "../server/match";
-import { hub } from "../server/hub";
+import { connect, env, db, cache } from "../server/infra/db";
+import { api } from "../server/transport/api";
+import { notify } from "../server/integrations/push";
+import { tick } from "../server/cricket/match";
+import { hub } from "../server/transport/hub";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 const name = "push_test_" + crypto.randomUUID(),

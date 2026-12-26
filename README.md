@@ -2,7 +2,7 @@
 
 Every Ball. Every Language. Every Fan.
 
-[Feature inventory and comparison](KRIKBUZZ_FEATURE_PARITY.md) · [Latest hackathon checks](HACKATHON_COMPLIANCE.md)
+[Feature inventory and comparison](docs/KRIKBUZZ_FEATURE_PARITY.md) · [Latest hackathon checks](docs/HACKATHON_COMPLIANCE.md)
 
 Open Discover for the IPL table, historical results, series, teams, players and filtered records. Save comma-separated full team names in Profile to personalize the featured feed.
 
@@ -10,20 +10,42 @@ Open Discover for the IPL table, historical results, series, teams, players and 
 
 ## Release documents
 
-- [Architecture](ARCHITECTURE.md), [API](API_DOCUMENTATION.md) and [database](DATABASE_SCHEMA.md)
-- [Deployment](DEPLOYMENT_GUIDE.md), [security and privacy](SECURITY.md) and [known limits](KNOWN_LIMITATIONS.md)
-- [External integrations](EXTERNAL_INTEGRATIONS.md) and [AI grounding](AI_GROUNDING.md)
-- [Tests](TEST_REPORT.md), [performance](PERFORMANCE_REPORT.md) and [walkthrough](DEMO_WALKTHROUGH.md)
+- [Architecture](docs/ARCHITECTURE.md), [API](docs/API_DOCUMENTATION.md) and [database](docs/DATABASE_SCHEMA.md)
+- [Deployment](docs/DEPLOYMENT_GUIDE.md), [security and privacy](docs/SECURITY.md) and [known limits](docs/KNOWN_LIMITATIONS.md)
+- [External integrations](docs/EXTERNAL_INTEGRATIONS.md) and [AI grounding](docs/AI_GROUNDING.md)
+- [Tests](docs/TEST_REPORT.md), [performance](docs/PERFORMANCE_REPORT.md) and [walkthrough](docs/DEMO_WALKTHROUGH.md)
 
 Global search covers archive matches, players, teams and series. Navigation labels and page headings support 12 language choices. Archive statistics include scored overs, run rates and partnerships. Profile provides password-confirmed deletion. Administrators can review service heartbeats, recent errors, moderation and jobs. ARCHIVE_ZIP optionally selects a trusted server-side Cricsheet ZIP for an administrator-triggered refresh.
 
 ## Start
 
-Use Node 24. In PowerShell from the project root run `npm ci`, then `npm run build`. If these servers are already running open http://localhost:4100 directly.
+Open the project folder containing package.json in VS Code. Use Node 24 and run `npm ci` once on a fresh checkout. In PowerShell run
 
-For local development start `node scripts/local.mjs` in one terminal. It starts a persistent single-member Mongo replica in .local/mongo and creates .env only if absent. Set MONGOMS_SYSTEM_BINARY to an existing mongod 7 executable if download is blocked. An optional Windows redis-server.exe in .local/redis starts on loopback 16381. Use maintained Redis 7 for deployment. Without REDIS_URL the single-process mode uses Mongo for rate limits and polling for secondary events. In a second terminal run `npm run dev`. To add the second server in another PowerShell window use `$env:ROLE='api'; $env:PORT=4101; npm run dev`. Use shared Redis for this test.
+```powershell
+Set-Location 'D:\@aciojob\krikbuzz-live'
+npm run dev
+```
 
-Alternatively create .env from .env.example with a random JWT_SECRET of at least 32 characters and ORIGIN=http://localhost:4100. Run `docker compose build api` then `docker compose up -d`. Compose supplies MONGO_URI and REDIS_URL, two API nodes, simulator, AI worker and internal data services. Ports bind to loopback. The two-node stack passed a local Docker runtime test. Use separate ports or stop local services before Compose. No automatic public deployment. [Render free service sleep](https://render.com/docs/free) precludes guaranteeing a continuous demo. A persistent self-hosted computer with existing connectivity, TLS reverse proxy, WebSocket upgrade support and matching HTTPS ORIGIN is an option. No verified free public always-on host or public URL.
+Open [the local app](http://127.0.0.1:4110) after the build. Keep this terminal running. Repeating the command detects the existing instance. Use Ctrl+C in the original terminal to stop it. After UI edits run `npm run build` and refresh. Restart after backend edits.
+
+Development uses the local MongoDB replica on 27191, the database in .local/mongo, a separate session key and optional Redis on 16381. It disables external cricket, AI and push calls. Data and sessions stay separate from a configured remote database. Never remove the database lock while MongoDB is running. The local launcher detects the cached Windows MongoDB 7.0.24 binary or uses MONGOMS_SYSTEM_BINARY.
+
+## Project layout
+
+| Directory | Contents |
+| --- | --- |
+| client/src | React UI, components, services, translations and styles |
+| client/public | Static assets, push worker and recap files |
+| server | Entrypoint, transport, auth, cricket, infra, integrations and tests |
+| packages/shared | Shared types, formatting and cricket calculations |
+| scripts | Development, data and maintenance commands |
+| tests/browser and load-tests | Browser workflows and WebSocket tests |
+| docs | API, architecture, deployment and verification reports |
+| config | Safe example environment settings |
+
+## Configured deployment
+
+Use `npm run build` followed by `npm start` to use the connection settings in .env. This mode may target a separate database. For Docker create .env from config/env.example with a random JWT_SECRET of at least 32 characters and ORIGIN=http://localhost:4100. Run `docker compose build api` then `docker compose up -d`. Compose supplies MONGO_URI and REDIS_URL, two API nodes, simulator, AI worker and internal data services. Ports bind to loopback. The two-node stack passed a local Docker runtime test. Use separate ports or stop local services before Compose. No automatic public deployment. [Render free service sleep](https://render.com/docs/free) precludes guaranteeing a continuous demo. A persistent self-hosted computer with existing connectivity, TLS reverse proxy, WebSocket upgrade support and matching HTTPS ORIGIN is an option. No verified free public always-on host or public URL.
 
 ## Accounts and demo
 
@@ -37,19 +59,19 @@ Show the simulated score and six recent balls. Submit next-over runs, then check
 - GEMINI_API_KEY, GEMINI_BILLING_DISABLED=true and GEMINI_MODEL for an eligible unbilled [Google model](https://ai.google.dev/gemini-api/docs/pricing). Set the flag only after independently verifying billing is disabled. It is an operator attestation, not a billing API. Run `npx tsx scripts/check-gemini.ts` for live moderation, commentary and intent probes on an unbilled project with stored demo deliveries. AI_DAILY_LIMIT defaults to 15 attempted calls, shared across features. Never enable billing. OLLAMA_MODEL optionally points to an installed model on localhost:11434. No model is bundled. Restart after configuration. With no provider, moderation fails closed, commentary is a score template and Ask uses limited English patterns. Queue growth at demo speed exceeds that default quota.
 - On first setup use `node scripts/vapid.mjs` to generate keys in .env without printing them. Set VAPID_PUBLIC, VAPID_PRIVATE and VAPID_CONTACT (mailto address). Sign in on HTTPS or localhost and opt in under Alerts. Off unsubscribes. Wickets, boundaries, match starts, milestones, end of over, favourite teams, result, periodic and combined modes use a replaceable notification. Delivery and lock-screen visibility depend on device policy. [Apple Web Push](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) requires a supported environment. No native Live Activities or Android foreground service.
 - CRICKET_KEY and CRICKET_AUTHORIZED=true only after independently securing redistribution rights. [CricketData pricing](https://cricketdata.org/pricing/) advertises 100 free hits/day. The adapter requests at most one snapshot every 15 minutes in normal operation. Entitlements, ball-by-ball access and coverage are unverified. No external scores are supplied by default.
-- Download all_json.zip from Cricsheet into .local and run `npx tsx scripts/import.ts .local/all.zip`. The six-year refresh indexed 13,362 matches. Run `node scripts/audit-archive.mjs .local/all.zip` to compare stored records with the source. See [coverage and verification](ARCHIVE_COVERAGE.md). Reimport to populate Discover and updated scorecards. Data and downloaded binaries are excluded from Git. Use trusted files only. Back up Mongo separately.
+- Download all_json.zip from Cricsheet into .local and run `npm run archive:import`. The six-year refresh indexed 13,362 matches. Run `npm run archive:audit` to compare stored records with the source. See [coverage and verification](docs/ARCHIVE_COVERAGE.md). Reimport to populate Discover and updated scorecards. Data and downloaded binaries are excluded from Git. Use trusted files only. Back up Mongo separately.
 
 ## Files and verification
 
 Run `git ls-files` for the complete tracked tree. client/src contains the React interface, styles and reconnect hook. client/public contains the icon and notification handler. packages/shared holds types and validation. server contains api, auth, db, engine, match, hub, ai, push, archive, main and match.test. scripts handles local startup, import and browser checks. load-tests/run.ts is the native ws load harness. Dockerfile and docker-compose.yml define deployment.
 
-Run `npm run test` against the loopback replica with an unbilled test configuration. Tests create and drop a unique temporary database. Run `npm run load` with both servers running, then `node scripts/browser.mjs` with Chrome and Edge installed and archive populated. Run `npm audit` and `docker compose config --quiet`. See [engineering and evaluation report](REPORT.md).
+Run `npm run test` against the loopback replica with an unbilled test configuration. Tests create and drop a unique temporary database. Run `npm run load` with both servers running, then `node tests/browser/browser.mjs` with Chrome and Edge installed and archive populated. Run `npm audit` and `docker compose config --quiet`. See [engineering and evaluation report](docs/REPORT.md).
 
 
 
 ## Google sign-in through Firebase Authentication
 
-Use an unbilled Spark project. In the [Firebase console](https://console.firebase.google.com/) register a Web app, enable Google under Authentication → Sign-in method and authorize localhost plus each deployed frontend hostname under Authentication → Settings → Authorized domains. Follow the [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin).
+Use an unbilled Spark project. In the [Firebase console](https://console.firebase.google.com/) register a Web app, enable Google under Authentication → Sign-in method and authorize 127.0.0.1 for local development, localhost plus each deployed frontend hostname under Authentication → Settings → Authorized domains. Follow the [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin).
 
 Copy the web config values projectId, appId and apiKey into FIREBASE_PROJECT_ID, FIREBASE_APP_ID and FIREBASE_API_KEY in the server .env. These are browser configuration values. Never supply a private key, OAuth client secret or Admin SDK JSON here. Use the default project.firebaseapp.com auth domain. Restart each Node API instance. Without configuration only email sign-in appears.
 

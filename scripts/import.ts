@@ -1,5 +1,5 @@
-import { connect } from "../server/db";
-import { ingest } from "../server/archive";
+import { connect } from "../server/infra/db";
+import { ingest } from "../server/cricket/archive";
 
 await connect();
 console.log("Imported", await ingest(process.argv[2]));
