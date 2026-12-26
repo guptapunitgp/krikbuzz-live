@@ -2,7 +2,7 @@
 
 |Service|Configuration and scope|Current evidence|
 |---|---|---|
-|[Cricsheet](https://cricsheet.org/downloads/)|Download JSON ZIP, retain [ODC attribution](https://opendatacommons.org/licenses/by/1-0/), run npx tsx scripts/import.ts .local/all.zip|2,773 matches indexed at last refresh. Coverage varies by competition.|
+|[Cricsheet](https://cricsheet.org/downloads/)|Download JSON ZIP, retain [ODC attribution](https://opendatacommons.org/licenses/by/1-0/), run npx tsx scripts/import.ts .local/all.zip|13,362 matches indexed at last refresh. Coverage varies by competition.|
 |[CricketData](https://cricketdata.org/pricing/)|CRICKET_KEY and CRICKET_AUTHORIZED=true only after permission. Free plan advertises 100 hits/day. Shared minimum refresh 15 minutes, an hour on empty success. App ceiling 96 attempted fetch slots per UTC day. Only currentMatches page zero is requested.|No credential or verified redistribution entitlement. Competition coverage, ball detail, latency and actual account quota are unverified. Real scores remain unavailable.|
 |[Gemini](https://ai.google.dev/gemini-api/docs/rate-limits)|GEMINI_API_KEY, GEMINI_MODEL, GEMINI_BILLING_DISABLED=true and AI_DAILY_LIMIT. Independently confirm unbilled access first. Run npx tsx scripts/check-gemini.ts.|Live requests unverified. Account limits vary. No model response is invented.|
 |Ollama|OLLAMA_MODEL must already be installed on a reachable local service at port 11434. Container loopback does not reach the host.|No local model verified.|

@@ -28,6 +28,7 @@ import { get, set } from "idb-keyval";
 import "./style.css";
 import "./match.css";
 import "./polish.css";
+import "./sections.css";
 import { Panels, Figures } from "./LivePanels";
 import { House, CalendarDays } from "lucide-react";
 const clock = (time: number) =>
@@ -195,7 +196,20 @@ function App() {
   const [showFeed, setFeed] = useState(false),
     [searching, toggleSearch] = useState(false);
   const sections = labels(lang, english);
-  const [catalog, setCatalog] = useState({ q: "", view: "Results", id: 0 });
+  const [catalog, setCatalog] = useState({
+    q: "",
+    view: "Results",
+    id: 0,
+    group: "All",
+  });
+  const browse = (view: string, group = "All") => {
+    toggleSearch(false);
+    detailSet(null);
+    setCatalog({ q: "", view, group, id: catalog.id + 1 });
+    go(13);
+    window.scrollTo(0, 0);
+  };
+  const [phase, setPhase] = useState("All");
   const button = (i: number, short = false) => {
     const Icon = icons[i];
     return (
@@ -447,6 +461,7 @@ function App() {
               const f = e.currentTarget;
               setCatalog({
                 view: f.kind.value,
+                group: "All",
                 q: f.term.value.trim(),
                 id: catalog.id + 1,
               });
@@ -505,23 +520,29 @@ function App() {
         <nav className={searching ? "all-nav expanded" : "all-nav"}>
           {[0, 13, 9, 8, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map((i) => button(i))}
         </nav>
-        <nav className="quick-nav">
-          {[0, 9, 13, 8, 6].map((n, i) => (
-            <button
-              key={n}
-              aria-current={page === n ? "page" : undefined}
-              onClick={() => {
-                go(n);
-                setFeed(false);
-                detailSet(null);
-              }}
-            >
-              {lang === "English"
-                ? ["Live", "Matches", "Discover", "Archive", "Chat"][i]
-                : sections[n]}
-            </button>
-          ))}
-        </nav>
+        {page !== 13 && (
+          <nav className="quick-nav" aria-label="Cricket sections">
+            {[0, 9, 13, 8].map((n, i) => (
+              <button
+                key={n}
+                aria-current={page === n ? "page" : undefined}
+                onClick={() => {
+                  go(n);
+                  setFeed(false);
+                  detailSet(null);
+                }}
+              >
+                {lang === "English"
+                  ? ["Live", "Matches", "Discover", "Archive"][i]
+                  : sections[n]}
+              </button>
+            ))}
+            <button onClick={() => browse("Series")}>Series</button>
+            <button onClick={() => browse("Teams")}>Teams</button>
+            <button onClick={() => browse("Players")}>Players</button>
+            <button onClick={() => browse("Results", "IPL")}>IPL table</button>
+          </nav>
+        )}
         <h1>{sections[page]}</h1>
         {pending && !data.length && (
           <div role="status" className="skeleton">
@@ -534,7 +555,13 @@ function App() {
           </p>
         )}
         {s && page !== 0 && (
-          <button className="mini" onClick={() => go(0)}>
+          <button
+            className="mini"
+            onClick={() => {
+              setFeed(false);
+              go(0);
+            }}
+          >
             Demo · {s.team} {s.runs}/{s.wickets} ({overs(s.legal)}) · {time}
           </button>
         )}
@@ -765,12 +792,55 @@ function App() {
         )}
         {page === 7 && assistant}
         {page === 8 && (
-          <article>
+          <article className="directory">
             <a href="https://cricsheet.org/">Cricsheet</a> ·{" "}
             <a href="https://opendatacommons.org/licenses/by/1-0/">
               ODC Attribution
             </a>{" "}
             · Historical
+            {!record && (
+              <>
+                <h2>Match archive</h2>
+                <div
+                  className="tabs subnav"
+                  role="group"
+                  aria-label="Match year"
+                >
+                  <button
+                    aria-pressed={!q}
+                    onClick={() => {
+                      search("");
+                      skip(0);
+                    }}
+                  >
+                    All years
+                  </button>
+                  {Array.from({ length: 7 }, (_, i) =>
+                    String(new Date().getUTCFullYear() - i),
+                  ).map((y) => (
+                    <button
+                      key={y}
+                      aria-pressed={q === y + "-"}
+                      onClick={() => {
+                        search(y + "-");
+                        skip(0);
+                      }}
+                    >
+                      {y}
+                    </button>
+                  ))}
+                </div>
+                <div className="tabs subnav">
+                  <button onClick={() => browse("Series")}>
+                    Tournaments & series
+                  </button>
+                  <button onClick={() => browse("Results", "IPL")}>
+                    IPL standings
+                  </button>
+                  <button onClick={() => browse("Records")}>Records</button>
+                </div>
+              </>
+            )}
             <input
               aria-label="Search archive"
               placeholder="Team, player, series, format or date"
@@ -802,7 +872,18 @@ function App() {
                       })
                     }
                   >
-                    {x.date} · {x.series} · {x.teams?.join(" vs ")} · {x.result}
+                    <small>
+                      {x.date} · {x.series} · {x.format}
+                    </small>
+                    <b>{x.teams?.join(" vs ")}</b>
+                    <div>
+                      {x.scores
+                        ?.map(
+                          (s: any) => s.team + " " + s.runs + "/" + s.wickets,
+                        )
+                        .join(" · ")}
+                    </div>
+                    {x.result}
                   </button>
                 ))}
                 {!pending && !problem && !data.length && (
@@ -823,7 +904,21 @@ function App() {
         )}
         {page === 9 && (
           <article>
-            {button(0)} India vs Australia · Simulator{" "}
+            <div className="tabs subnav" role="group" aria-label="Match status">
+              {["All", "In progress", "Upcoming", "Recent"].map((t) => (
+                <button
+                  key={t}
+                  aria-pressed={phase === t}
+                  onClick={() => setPhase(t)}
+                >
+                  {t}
+                </button>
+              ))}
+              <button onClick={() => go(8)}>Archive</button>
+            </div>
+            {phase === "All" && (
+              <p>{button(0)} India vs Australia · Simulator</p>
+            )}
             <div>
               {button(13)}
               <p>Official resources · external</p>
@@ -858,17 +953,23 @@ function App() {
                   timeZone: "Asia/Kolkata",
                 }) + " IST"}
             </p>
-            {data[0]?.matches?.map((m: any) => (
-              <p key={m.name}>
-                {m.phase} · {m.date} · {m.name} · {m.status}{" "}
-                {m.score?.map((x: any, i: number) => (
-                  <span key={i}>
-                    {" "}
-                    {x.inning} {x.r}/{x.w} ({x.o}){" "}
-                  </span>
-                ))}
-              </p>
-            ))}
+            {data[0]?.matches &&
+              !data[0].matches.some(
+                (m: any) => phase === "All" || phase === m.phase,
+              ) && <p>No provider matches for this filter.</p>}
+            {data[0]?.matches
+              ?.filter((m: any) => phase === "All" || phase === m.phase)
+              .map((m: any) => (
+                <p key={m.name}>
+                  {m.phase} · {m.date} · {m.name} · {m.status}{" "}
+                  {m.score?.map((x: any, i: number) => (
+                    <span key={i}>
+                      {" "}
+                      {x.inning} {x.r}/{x.w} ({x.o}){" "}
+                    </span>
+                  ))}
+                </p>
+              ))}
             {["Indian Premier League", "international", "club"].map((x) => (
               <button
                 key={x}

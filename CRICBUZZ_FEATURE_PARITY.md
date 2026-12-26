@@ -26,7 +26,7 @@ Reviewed the public [Cricbuzz home](https://www.cricbuzz.com/), [mobile page](ht
 
 ## Feature comparison after implementation
 
-The catalogue indexed 2,773 records in the rolling year from the local Cricsheet ZIP. Older records are retained separately in Archive. The source has gaps. Discover shows historical aggregates, never official career or world records. A heading marked partial means there is working code with unverified or absent behavior.
+The [six-year audit](ARCHIVE_COVERAGE.md) verified 13,362 matches from the local Cricsheet ZIP. Archive and Discover share a collection. Reimporting does not delete older data. The source has gaps. Discover shows historical aggregates, never official career or world records. A heading marked partial means there is working code with unverified or absent behavior.
 
 |Reference capability|Krikbuzz delivery|Source|Evidence and limitations|
 |---|---|---|---|

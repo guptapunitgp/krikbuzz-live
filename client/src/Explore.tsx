@@ -60,6 +60,7 @@ export function Explore({ teams, open, initial }: any) {
   const [filters, change] = useState({
       ...defaults,
       view: initial.view as string,
+      group: initial.group || "All",
       q: initial.q as string,
     }),
     [data, put] = useState<any>(),
@@ -81,6 +82,15 @@ export function Explore({ teams, open, initial }: any) {
       try {
         const r = await api(path);
         if (ok) {
+          if (
+            group === "IPL" &&
+            !season &&
+            r.seasons.length > 1 &&
+            view === "Results"
+          ) {
+            update({ season: r.seasons[0] });
+            return;
+          }
           put(r);
           void set(path, r).catch(() => {});
         }
@@ -99,8 +109,8 @@ export function Explore({ teams, open, initial }: any) {
   }, [filters, teams]);
   const people = ["Players", "Records"].includes(view);
   return (
-    <article>
-      <div className="tabs">
+    <article className="directory">
+      <div className="tabs" role="group" aria-label="Competition">
         {[
           "All",
           "International",
@@ -111,6 +121,7 @@ export function Explore({ teams, open, initial }: any) {
           "Following",
         ].map((g) => (
           <button
+            aria-pressed={g === group}
             className={g === group ? "active" : ""}
             key={g}
             onClick={() => change({ ...defaults, group: g })}
@@ -129,6 +140,7 @@ export function Explore({ teams, open, initial }: any) {
         {["Results", "Series", "Teams", "Players", "Records"].map((v) => (
           <button
             key={v}
+            aria-pressed={v === view}
             className={v === view ? "active" : ""}
             onClick={() => update({ view: v, value: "", q: "" })}
           >
@@ -167,7 +179,9 @@ export function Explore({ teams, open, initial }: any) {
         value={season}
         onChange={(e) => update({ season: e.target.value, value: "" })}
       >
-        <option value="">All seasons</option>
+        {(group !== "IPL" || view !== "Results") && (
+          <option value="">All seasons</option>
+        )}
         {(data?.seasons || [season]).filter(Boolean).map((s: string) => (
           <option key={s}>{s}</option>
         ))}
@@ -188,6 +202,7 @@ export function Explore({ teams, open, initial }: any) {
       {!!data?.table.length && (
         <>
           <h2>IPL · League standings</h2>
+          <p>Season {season || data.seasons[0]}</p>
           <p>Archive calculation, potentially incomplete. Playoffs excluded.</p>
           <table>
             <thead>
@@ -354,7 +369,8 @@ function Insights({ x, m, index }: any) {
 export function Historical({ m, Replay }: any) {
   const info = m.info || {},
     [key, setKey] = useState(false),
-    [index, select] = useState(0);
+    [index, select] = useState(0),
+    [panel, switchTo] = useState("Overview");
   const x = m.innings[index],
     card = x && inningsCard(x);
   const state =
@@ -366,7 +382,7 @@ export function Historical({ m, Replay }: any) {
     (i: any, n: number) => i.team + " " + (i.super_over ? "Super over" : n + 1),
   );
   return (
-    <div>
+    <div className="historical">
       <small>
         HISTORICAL · {m.date} · {m.series} · {m.format}
       </small>
@@ -385,23 +401,45 @@ export function Historical({ m, Replay }: any) {
         {info.toss &&
           " · " + info.toss.winner + " chose to " + info.toss.decision}
       </p>
-      <details>
-        <summary>Match officials & participants</summary>
-        {Object.entries(info.officials || {}).map(([k, v]: any) => (
-          <p key={k}>
-            {k.replaceAll("_", " ")} · {v.join(", ")}
-          </p>
+      <div className="tabs subnav" role="group" aria-label="Match sections">
+        {[
+          "Overview",
+          "Info & squads",
+          "Scorecard",
+          "Graphs",
+          "Overs",
+          "Ball by ball",
+        ].map((t) => (
+          <button
+            key={t}
+            aria-pressed={t === panel}
+            onClick={() => switchTo(t)}
+          >
+            {t}
+          </button>
         ))}
-        {Object.entries(info.players || {}).map(([k, v]: any) => (
-          <p key={k}>
-            {k} · {v.length === 11 ? "Playing XI" : "Recorded participants"} ·{" "}
-            {v.join(", ")}
-          </p>
-        ))}
-      </details>
-      <div className="tabs">
+      </div>
+      {(panel === "Overview" || panel === "Info & squads") && (
+        <details key={panel} open={panel === "Info & squads"}>
+          <summary>Match officials & participants</summary>
+          {Object.entries(info.officials || {}).map(([k, v]: any) => (
+            <p key={k}>
+              {k.replaceAll("_", " ")} · {v.join(", ")}
+            </p>
+          ))}
+          {Object.entries(info.players || {}).map(([k, v]: any) => (
+            <p key={k}>
+              {k} · {v.length === 11 ? "Playing XI" : "Recorded participants"} ·{" "}
+              {v.join(", ")}
+            </p>
+          ))}
+        </details>
+      )}
+      {!labels.length && <p>No innings recorded by the source.</p>}
+      <div className="tabs" role="group" aria-label="Innings">
         {labels.map((s: string, i: number) => (
           <button
+            aria-pressed={i === index}
             className={i === index ? "active" : ""}
             key={i}
             onClick={() => {
@@ -435,169 +473,191 @@ export function Historical({ m, Replay }: any) {
             {(x.target?.runs || state?.target) &&
               " · Target " + (x.target?.runs || state?.target)}
           </section>
-          <table>
-            <thead>
-              <tr>
-                {["Batter", "R", "B", "4", "6", "SR"].map((s) => (
-                  <th key={s}>{s}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {card.bat.map((a: any) => (
-                <tr key={a.name}>
-                  <td>
-                    {a.name}
-                    {a.out ? "" : " *"}
-                  </td>
-                  <td>{a.r}</td>
-                  <td>{a.b}</td>
-                  <td>{a.four}</td>
-                  <td>{a.six}</td>
-                  <td>{numbers(a.r, a.b, 100)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <table>
-            <thead>
-              <tr>
-                {["Bowler", "Balls", "R", "W", "R/6"].map((s) => (
-                  <th key={s}>{s}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {card.bowl.map((a: any) => (
-                <tr key={a.name}>
-                  <td>{a.name}</td>
-                  <td>{a.b}</td>
-                  <td>{a.r}</td>
-                  <td>{a.w}</td>
-                  <td>{numbers(a.r, a.b, 6)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>Fall of wickets · {card.fall.join(", ") || "None"}</p>
-          <p>Partnership runs · {card.stands.join(" · ")}</p>
-          <Insights x={x} m={m} index={index} />
-          <h2>Score progression</h2>
-          {card.events.length > 0 && (
-            <svg
-              width="100%"
-              viewBox="0 0 400 118"
-              role="img"
-              aria-label={
-                card.runs +
-                " runs from " +
-                card.balls +
-                " legal balls. Wickets marked in red."
-              }
-            >
-              {[10, 60, 110].map((y) => (
-                <path key={y} stroke="var(--border)" d={"M5 " + y + " H395"} />
-              ))}
-              <polyline
-                fill="none"
-                stroke="var(--green)"
-                strokeWidth="2"
-                points={
-                  "5,110 " +
-                  card.events
-                    .map(
-                      (e: any) =>
-                        5 +
-                        (390 * e.balls) / Math.max(1, card.balls) +
-                        "," +
-                        (110 - (100 * e.runs) / Math.max(1, card.runs)),
-                    )
-                    .join(" ")
-                }
-              />
-              {card.events.map((e: any, i: number) =>
-                e.wicket ? (
-                  <circle
-                    key={i}
-                    cx={5 + (390 * e.balls) / Math.max(1, card.balls)}
-                    cy={110 - (100 * e.runs) / Math.max(1, card.runs)}
-                    r="3"
-                    fill="#ef5350"
-                  />
-                ) : null,
-              )}
-            </svg>
+          {(panel === "Overview" || panel === "Scorecard") && (
+            <>
+              <table>
+                <thead>
+                  <tr>
+                    {["Batter", "R", "B", "4", "6", "SR"].map((s) => (
+                      <th key={s}>{s}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {card.bat.map((a: any) => (
+                    <tr key={a.name}>
+                      <td>
+                        {a.name}
+                        {a.out ? "" : " *"}
+                      </td>
+                      <td>{a.r}</td>
+                      <td>{a.b}</td>
+                      <td>{a.four}</td>
+                      <td>{a.six}</td>
+                      <td>{numbers(a.r, a.b, 100)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <table>
+                <thead>
+                  <tr>
+                    {["Bowler", "Balls", "R", "W", "R/6"].map((s) => (
+                      <th key={s}>{s}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {card.bowl.map((a: any) => (
+                    <tr key={a.name}>
+                      <td>{a.name}</td>
+                      <td>{a.b}</td>
+                      <td>{a.r}</td>
+                      <td>{a.w}</td>
+                      <td>{numbers(a.r, a.b, 6)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p>Fall of wickets · {card.fall.join(", ") || "None"}</p>
+              <p>Partnership runs · {card.stands.join(" · ")}</p>
+            </>
           )}
-          <details>
-            <summary>Run rate by over</summary>
-            {card.events
-              .filter(
-                (e: any, i: number) => card.events[i + 1]?.over !== e.over,
-              )
-              .map((e: any) => (
-                <p key={e.over}>
-                  Over {e.over} · {numbers(e.runs, e.balls, 6)} per six balls{" "}
-                  <meter
-                    min="0"
-                    max={Math.max(20, (6 * e.runs) / Math.max(1, e.balls))}
-                    value={(6 * e.runs) / Math.max(1, e.balls)}
+          {(panel === "Overview" || panel === "Graphs") && (
+            <>
+              {" "}
+              <Insights x={x} m={m} index={index} />
+              <h2>Score progression</h2>
+              {card.events.length > 0 && (
+                <svg
+                  width="100%"
+                  viewBox="0 0 400 118"
+                  role="img"
+                  aria-label={
+                    card.runs +
+                    " runs from " +
+                    card.balls +
+                    " legal balls. Wickets marked in red."
+                  }
+                >
+                  {[10, 60, 110].map((y) => (
+                    <path
+                      key={y}
+                      stroke="var(--border)"
+                      d={"M5 " + y + " H395"}
+                    />
+                  ))}
+                  <polyline
+                    fill="none"
+                    stroke="var(--green)"
+                    strokeWidth="2"
+                    points={
+                      "5,110 " +
+                      card.events
+                        .map(
+                          (e: any) =>
+                            5 +
+                            (390 * e.balls) / Math.max(1, card.balls) +
+                            "," +
+                            (110 - (100 * e.runs) / Math.max(1, card.runs)),
+                        )
+                        .join(" ")
+                    }
                   />
+                  {card.events.map((e: any, i: number) =>
+                    e.wicket ? (
+                      <circle
+                        key={i}
+                        cx={5 + (390 * e.balls) / Math.max(1, card.balls)}
+                        cy={110 - (100 * e.runs) / Math.max(1, card.runs)}
+                        r="3"
+                        fill="#ef5350"
+                      />
+                    ) : null,
+                  )}
+                </svg>
+              )}
+              <details>
+                <summary>Run rate by over</summary>
+                {card.events
+                  .filter(
+                    (e: any, i: number) => card.events[i + 1]?.over !== e.over,
+                  )
+                  .map((e: any) => (
+                    <p key={e.over}>
+                      Over {e.over} · {numbers(e.runs, e.balls, 6)} per six
+                      balls{" "}
+                      <meter
+                        min="0"
+                        max={Math.max(20, (6 * e.runs) / Math.max(1, e.balls))}
+                        value={(6 * e.runs) / Math.max(1, e.balls)}
+                      />
+                    </p>
+                  ))}
+              </details>
+              <h2>Innings comparison</h2>
+              {m.innings.map((i: any, n: number) => {
+                const c = inningsCard(i);
+                return (
+                  <p key={n}>
+                    {labels[n]} · {c.runs}/{c.wickets} ·{" "}
+                    {numbers(c.runs, c.balls, 6)} per six balls
+                    <meter
+                      min="0"
+                      max={Math.max(
+                        1,
+                        ...(m.scores || []).map((v: any) => v.runs),
+                        c.runs,
+                      )}
+                      value={c.runs}
+                    />
+                  </p>
+                );
+              })}
+            </>
+          )}
+          {(panel === "Overview" || panel === "Overs") && (
+            <details key={panel} open={panel === "Overs"}>
+              <summary>Runs by over</summary>
+              {card.overs.map((r: number, i: number) => (
+                <p key={i}>
+                  {i + 1}{" "}
+                  <meter min="0" max={Math.max(...card.overs, 1)} value={r} />{" "}
+                  {r}
                 </p>
               ))}
-          </details>
-          <h2>Innings comparison</h2>
-          {m.innings.map((i: any, n: number) => {
-            const c = inningsCard(i);
-            return (
-              <p key={n}>
-                {labels[n]} · {c.runs}/{c.wickets} ·{" "}
-                {numbers(c.runs, c.balls, 6)} per six balls
-                <meter
-                  min="0"
-                  max={Math.max(
-                    1,
-                    ...(m.scores || []).map((v: any) => v.runs),
-                    c.runs,
-                  )}
-                  value={c.runs}
-                />
-              </p>
-            );
-          })}
-          <details>
-            <summary>Runs by over</summary>
-            {card.overs.map((r: number, i: number) => (
-              <p key={i}>
-                {i + 1}{" "}
-                <meter min="0" max={Math.max(...card.overs, 1)} value={r} /> {r}
-              </p>
-            ))}
-          </details>
-          <label>
-            <input
-              type="checkbox"
-              checked={key}
-              onChange={(e) => setKey(e.target.checked)}
-            />{" "}
-            Highlights only
-          </label>
-          {rows.length ? (
+            </details>
+          )}
+          {(panel === "Overview" || panel === "Ball by ball") && (
             <>
-              <Replay key={String(key)} rows={rows.map((e) => e.line)} />
-              <details>
-                <summary>Delivery log</summary>
-                {rows.map((e, i) => (
-                  <p key={i}>
-                    {info.balls_per_over === 6
-                      ? overs(e.balls)
-                      : e.balls + " balls"}{" "}
-                    · {e.line}
-                  </p>
-                ))}
-              </details>
+              {" "}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={key}
+                  onChange={(e) => setKey(e.target.checked)}
+                />{" "}
+                Highlights only
+              </label>
+              {rows.length ? (
+                <>
+                  <Replay key={String(key)} rows={rows.map((e) => e.line)} />
+                  <details key={panel} open={panel === "Ball by ball"}>
+                    <summary>Delivery log</summary>
+                    {rows.map((e, i) => (
+                      <p key={i}>
+                        {info.balls_per_over === 6
+                          ? overs(e.balls)
+                          : e.balls + " balls"}{" "}
+                        · {e.line}
+                      </p>
+                    ))}
+                  </details>
+                </>
+              ) : (
+                <p>No recorded deliveries in this selection</p>
+              )}
             </>
-          ) : (
-            <p>No recorded deliveries in this selection</p>
           )}
         </div>
       )}

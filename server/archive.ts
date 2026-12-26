@@ -7,7 +7,7 @@ import { db, env, limit } from "./db";
 export async function ingest(path: string) {
   const zip = new AdmZip(path),
     cut = new Date();
-  cut.setUTCFullYear(cut.getUTCFullYear() - 1);
+  cut.setUTCFullYear(cut.getUTCFullYear() - 6);
   const from = cut.toISOString().slice(0, 10),
     today = new Date().toISOString().slice(0, 10);
   const lines = zip.readAsText("README.txt").split("\n");
@@ -60,7 +60,7 @@ export async function ingest(path: string) {
       },
       { upsert: true },
     );
-    n++;
+    if (++n % 1000 === 0) console.log("Imported so far",n);
   }
   return n;
 }

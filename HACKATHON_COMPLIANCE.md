@@ -15,7 +15,7 @@ This is a local evidence report, not a score prediction. No verified public depl
 |M6 Commentary|Awaiting credentials|Gemini SDK or configured Ollama, leased Mongo jobs and sequence-specific choices|Injected batch output verifies reordered and missing items. No live generation. Labels have structural checks only. Template commentary remains available.|
 |M6 Ask|Partial|Deterministic demo innings facts and optional model intent|Refusal and known fact paths tested. Regex fallback is limited and model intent remains unverified.|
 |M6 Regional languages|Partial|Shared twelve-language list, translated label cache and English fallback|Translated navigation and heading dictionaries are present. Hindi switching was tested. Linguistic accuracy and speech recognition unverified.|
-|M7 UX|Partial|React responsive panels, theme, accessible controls and status states|Chrome and Edge emulated touch, archive detail, discovery, mobile and desktop dashboard checks. Not every action or device tested.|
+|M7 UX|Partial|React responsive panels, theme, accessible controls and status states|Chrome and Edge emulated touch, archive detail, discovery, mobile and desktop dashboard checks. Six archive panels and six IPL seasons passed in both browsers. Isolated Chrome tests verified fan signup, prediction, preferences, admin scoring and dashboard navigation. Not every action or device tested.|
 
 ## Good-to-have and bonus
 
