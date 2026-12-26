@@ -20,10 +20,10 @@ export async function api(
       method,
       signal: AbortSignal.timeout(25000),
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": data instanceof File ? data.type : "application/json",
         Authorization: "Bearer " + (token || ""),
       },
-      body: JSON.stringify(data),
+      body: data instanceof File ? data : JSON.stringify(data),
     },
   );
   const j = await r.json().catch(() => null);

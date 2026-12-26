@@ -47,6 +47,8 @@ export async function connect() {
   );
   await db("users").createIndex({ id: 1 }, { unique: true });
   await db("balls").createIndex({ "score.done": 1, seq: -1 });
+  await db("calls").createIndex({ cycle: 1, status: 1, seq: 1 });
+  await db("calls").createIndex({ user: 1, seq: -1 });
   await db("picks").createIndex({ matchId: 1, user: 1, points: 1 });
   await db("chat").createIndex({ matchId: 1, time: -1 });
   await db("jobs").createIndex({ due: 1 });

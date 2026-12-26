@@ -60,7 +60,7 @@ export function Panels({ go, chat }: any) {
             Fan chat <button onClick={() => go(6)}>Open chat ›</button>
           </h2>
           {messages?.length ? (
-            messages.slice(-2).map((x) => (
+            messages.slice(0,2).map((x) => (
               <p className="preview" key={x._id}>
                 <b>{x.name}</b> {x.text}
               </p>

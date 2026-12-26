@@ -25,7 +25,7 @@ const filter = z.object({
 });
 let snapshot: Promise<any[]> | undefined,
   expires = 0;
-async function catalog() {
+export async function catalog() {
   if (!snapshot || Date.now() > expires) {
     expires = Date.now() + 300000;
     snapshot = db("archive")

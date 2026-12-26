@@ -31,7 +31,16 @@ try {
     "Gemini verified with two stored demo deliveries, safe and unsafe moderation probes, and grounded intent.",
   );
   process.exit(0);
-} catch {
+} catch (e: any) {
+  console.error(
+    "Probe failed",
+    e.name,
+    e.status || e.code || "",
+    e.stack
+      ?.split("\n")
+      .filter((s: string) => s.includes("check-gemini.ts:"))
+      .at(0),
+  );
   console.error(
     "Live Gemini check failed. Verify quota, model, credentials and database availability.",
   );

@@ -229,6 +229,9 @@ test("official routes with isolated replica, real limits and injected moderation
   expect(health.body).toMatchObject({ cycle: 1, seq: 1, simulator: "Active" });
   expect(health.text).not.toContain(env.JWT_SECRET);
   expect((await app.get("/api/matches")).body[0].id).toBe("demo");
+  const call = { seq: 1, kind: "delivery", choice: "Boundary" };
+  await post("calls", call).expect(200);
+  await post("calls", call).expect(409);
   const p = { innings: 1, over: 2, bucket: "6-10" };
   const submissions = await Promise.all([
     post("predictions", p),
@@ -238,6 +241,11 @@ test("official routes with isolated replica, real limits and injected moderation
   await post("predictions", p).expect(409);
   await post("predictions", { ...p, bucket: "bad" }).expect(400);
   while ((await tick(true))!.score.legal < 12) {}
+  await post("calls", { ...call, kind: "wicket", choice: "Yes" }).expect(409);
+  const calls = await app.get(base + "/calls").set("Authorization", token).expect(200);
+  expect(calls.body).toHaveLength(1);
+  expect(calls.body[0].settledSeq).toBe(2);
+  expect(calls.body[0].status).toBe(calls.body[0].result === "Boundary" ? "correct" : "missed");
   await post("predictions", p).expect(409);
   expect((await app.get(base + "/leaderboard")).body[0].total).toBe(1);
   expect((await app.get(base + "/balls?since=1")).body.balls[0].seq).toBe(2);

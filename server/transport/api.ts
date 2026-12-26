@@ -1,3 +1,6 @@
+import { forecast, upcoming, realPick } from "../cricket/forecast";
+import { makeCall } from "../cricket/calls";
+import { prepareMedia, reviewMedia } from "../integrations/media";
 import { firebaseConfig } from "../auth/google";
 import { inningsAnalysis } from "../../packages/shared/cricket";
 import { selectReport } from "../integrations/ai";
@@ -11,12 +14,25 @@ import { accounts, auth, admin } from "../auth/auth";
 import { db, env, cache, limit, enqueue, log } from "../infra/db";
 import { board, predict, current, tick } from "../cricket/match";
 import { since } from "./hub";
-import { answer, moderate } from "../integrations/ai";
+import { answer, moderate, localChatSafe } from "../integrations/ai";
 import { subscription, notify } from "../integrations/push";
 import { real } from "../cricket/archive";
 import mongoose from "mongoose";
 import { resolve } from "node:path";
 export function api(count = () => 0, check = moderate) {
+  const devRules =
+    env.KRIKBUZZ_LOCAL === "1" &&
+    env.LOCAL_CHAT_RULES === "1" &&
+    env.NODE_ENV !== "production" &&
+    !env.OLLAMA_MODEL;
+  const remaining = async () => {
+    const usage = await db("usage").findOne({
+      _id: new Date().toISOString().slice(0, 10),
+    });
+    return env.GEMINI_API_KEY
+      ? Math.max(0, Number(env.AI_DAILY_LIMIT || 15) - (usage?.calls || 0))
+      : 0;
+  };
   const app = express(),
     base = "/api/matches/demo";
   app.use(
@@ -60,21 +76,22 @@ export function api(count = () => 0, check = moderate) {
   });
   accounts(app);
   app.get("/api/services", async (_, res) => {
-    const usage = await db("usage").findOne({
-      _id: new Date().toISOString().slice(0, 10),
-    });
-    const gemini =
-      !!env.GEMINI_API_KEY &&
-      (usage?.calls || 0) < Number(env.AI_DAILY_LIMIT || 15);
+    const budget = await remaining(),
+      gemini = budget > 0,
+      localRules = devRules && !gemini;
     res.json({
+      media: gemini,
+      remaining: budget,
       firebase: firebaseConfig(),
       ai: gemini
         ? "Gemini configured"
         : env.OLLAMA_MODEL
           ? "Local model configured"
           : "AI unavailable",
+      localRules,
       moderation:
-        !!(gemini || env.OLLAMA_MODEL) && (!env.REDIS_URL || cache.isReady),
+        (localRules || !!(gemini || env.OLLAMA_MODEL)) &&
+        (!env.REDIS_URL || cache.isReady),
       push: !!(env.VAPID_PUBLIC && env.VAPID_PRIVATE && env.VAPID_CONTACT),
     });
   });
@@ -142,6 +159,20 @@ export function api(count = () => 0, check = moderate) {
         .toArray(),
     ),
   );
+  app.post(base + "/calls", auth, async (req, res) => {
+    if (!(await limit("calls:" + res.locals.user.id, 40, 60000)))
+      return res.sendStatus(429);
+    res.json(await makeCall(res.locals.user.id, req.body));
+  });
+  app.get(base + "/calls", auth, async (_, res) =>
+    res.json(
+      await db("calls")
+        .find({ user: res.locals.user.id })
+        .sort({ seq: -1 })
+        .limit(30)
+        .toArray(),
+    ),
+  );
   app.get(base + "/leaderboard", async (_, res) => res.json(await board()));
   app.get(base + "/predictions", auth, async (_, res) =>
     res.json(
@@ -160,44 +191,112 @@ export function api(count = () => 0, check = moderate) {
     void notify(b);
     res.json(b);
   });
-  app.get(base + "/chat", async (_, res) =>
-    res.json(
-      await db("chat")
-        .find({ matchId: "demo" }, { projection: { user: 0 } })
-        .sort({ time: -1 })
+  app.get(
+    base + "/chat",
+    (req, res, next) =>
+      req.query.personal === "1" ? auth(req, res, next) : next(),
+    async (_, res) => {
+      const rows = await db("chat")
+        .find({ matchId: "demo" }, { projection: { binary: 0 } })
+        .sort({ time: -1, _id: -1 })
         .limit(80)
-        .toArray(),
-    ),
+        .toArray();
+      res.json(
+        rows.map(({ user, ...row }) =>
+          res.locals.user ? { ...row, mine: user === res.locals.user.id } : row,
+        ),
+      );
+    },
   );
-  app.post(base + "/chat", auth, async (req, res) => {
-    const text = z.string().trim().min(1).max(280).parse(req.body?.text),
-      u = res.locals.user;
-    if (!(await limit("chat:" + u.id, 5, 10000))) return res.sendStatus(429);
-    const safe = await check(text);
-    await db("moderation").insertOne({ safe, time: Date.now() });
-    if (!safe) return res.status(422).json({ error: "Message rejected" });
-    const msg = {
-      type: "chat",
-      matchId: "demo",
-      text,
-      time: Date.now(),
-      name: u.name,
-    };
-    await mongoose.connection.transaction(async (session) => {
-      const u2 = await db("users").updateOne(
-        { id: u.id, version: u.version },
-        { $set: { lastChatAt: msg.time } },
-        { session },
-      );
-      if (!u2.matchedCount) throw Object.assign(Error(), { status: 401 });
-      const saved = await db("chat").insertOne(
-        { ...msg, user: u.id },
-        { session },
-      );
-      await enqueue({ ...msg, _id: saved.insertedId }, session, u.id);
-    });
-    res.json(msg);
+  app.get(base + "/chat/media/:id", async (req, res) => {
+    const id = z
+      .string()
+      .regex(/^[a-f0-9]{24}$/)
+      .parse(req.params.id);
+    const record = await db("chat").findOne(
+      { _id: new mongoose.Types.ObjectId(id), matchId: "demo" },
+      { projection: { binary: 1, media: 1 } },
+    );
+    if (!record?.binary) return res.sendStatus(404);
+    res.type(record.media).send(Buffer.from(record.binary.buffer));
   });
+  app.post(
+    base + "/chat",
+    auth,
+    express.raw({
+      type: ["image/jpeg", "image/png", "image/webp", "image/gif"],
+      limit: "2mb",
+    }),
+    async (req, res) => {
+      const u = res.locals.user;
+      if (!(await limit("chat:" + u.id, 5, 10000))) return res.sendStatus(429);
+      const upload = Buffer.isBuffer(req.body);
+      const budget = await remaining();
+      const localRules = devRules && !budget;
+      if (upload && budget < 1)
+        return res
+          .status(503)
+          .json({ error: "Image review needs available Gemini quota." });
+      if (upload && !(await limit("media:" + u.id, 10, 3600000)))
+        return res.sendStatus(429);
+      const media = upload
+        ? await prepareMedia(req.body).catch(() => null)
+        : null;
+      if (upload && !media)
+        return res.status(400).json({
+          error: "Try a smaller photo or a GIF with up to 48 frames.",
+        });
+      const sticker =
+        req.body?.sticker === undefined
+          ? null
+          : z
+              .enum(["SIX!", "HOWZAT!", "WHAT A CATCH!", "WELL PLAYED!"])
+              .parse(req.body.sticker);
+      const text = media
+        ? media.format === "image/gif"
+          ? "GIF"
+          : "Photo"
+        : sticker || z.string().trim().min(1).max(280).parse(req.body?.text);
+      const safe = media
+        ? await reviewMedia(media)
+        : sticker
+          ? true
+          : localRules
+            ? localChatSafe(text)
+            : await check(text);
+      const mode = sticker ? "preset" : localRules ? "local-rules" : "ai";
+      await db("moderation").insertOne({
+        safe,
+        mode,
+        time: Date.now(),
+      });
+      if (!safe) return res.status(422).json({ error: "Message rejected" });
+      const msg = {
+        type: "chat",
+        mode,
+        sticker,
+        media: media?.format || null,
+        matchId: "demo",
+        text,
+        time: Date.now(),
+        name: u.name,
+      };
+      await mongoose.connection.transaction(async (session) => {
+        const u2 = await db("users").updateOne(
+          { id: u.id, version: u.version },
+          { $set: { lastChatAt: msg.time } },
+          { session },
+        );
+        if (!u2.matchedCount) throw Object.assign(Error(), { status: 401 });
+        const saved = await db("chat").insertOne(
+          { ...msg, user: u.id, ...(media ? { binary: media.data } : {}) },
+          { session },
+        );
+        await enqueue({ ...msg, _id: saved.insertedId }, session, u.id);
+      });
+      res.json(msg);
+    },
+  );
   app.post(base + "/ask", auth, async (req, res) => {
     if (!(await limit("ask:" + res.locals.user.id, 10, 60000)))
       return res.sendStatus(429);
@@ -216,7 +315,18 @@ export function api(count = () => 0, check = moderate) {
         "X-Match-Source",
         "demo/" + b?.cycle + "/" + b?.innings + "/" + b?.seq,
       )
-      .json({ answer: await answer(question, b) });
+      .json({
+        answer: await answer(question, b),
+        source: b
+          ? {
+              matchId: "demo",
+              cycle: b.cycle,
+              innings: b.innings,
+              seq: b.seq,
+              team: b.score.team,
+            }
+          : null,
+      });
   });
   app.get("/api/explore", async (req, res) =>
     res.json(await explore(req.query)),
@@ -273,7 +383,38 @@ export function api(count = () => 0, check = moderate) {
   app.get("/api/archive/:file", async (req, res) =>
     res.json(await db("archive").findOne({ file: req.params.file })),
   );
-  app.get("/api/provider", async (_, res) => res.json(await real()));
+  app.get("/api/form-guide", async (req, res) =>
+    res.json(await forecast(req.query)),
+  );
+  app.post("/api/form-guide", auth, async (req, res) => {
+    if (!(await limit("form:" + res.locals.user.id, 4, 60000)))
+      return res.sendStatus(429);
+    res.json(await forecast(req.body, true));
+  });
+  app.get("/api/fixture-picks", auth, async (_, res) =>
+    res.json(
+      await db("fixturePicks")
+        .find({ user: res.locals.user.id })
+        .sort({ time: -1 })
+        .limit(30)
+        .toArray(),
+    ),
+  );
+  app.post("/api/fixture-picks", auth, async (req, res) => {
+    if (!env.CRICKET_KEY || env.CRICKET_AUTHORIZED !== "true")
+      return res.status(503).json({ error: "No authorized fixture feed." });
+    res.json(await realPick(res.locals.user.id, req.body));
+  });
+  app.get("/api/provider", async (_, res) => {
+    const r: any = await real();
+    res.json({
+      ...r,
+      matches: r.matches?.map((m: any) => ({
+        ...m,
+        open: Date.now() - r.time < 900000 && upcoming(m),
+      })),
+    });
+  });
   app.get("/api/vapid", (_, res) =>
     res.json({
       key:

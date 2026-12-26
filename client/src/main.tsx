@@ -1,3 +1,11 @@
+import {
+  Prediction,
+  PickHistory,
+  AskRoom,
+  ChatRoom,
+} from "./components/FanZone";
+import { FormGuide } from "./components/FormGuide";
+import { MorePicks } from "./components/MorePicks";
 import { AccountForm } from "./components/AccountForm";
 import { Videos } from "./components/Videos";
 import { Clapperboard } from "lucide-react";
@@ -88,7 +96,7 @@ function App() {
         .then(service)
         .catch(() => service({ ai: "Service unavailable" }));
     check();
-    const id = setInterval(check, 60000);
+    const id = setInterval(check, 15000);
     return () => clearInterval(id);
   }, []);
   const { balls, status, signal } = useLive(),
@@ -99,7 +107,8 @@ function App() {
     [lang, language] = useState(localStorage.lang || "English"),
     [user, login] = useState<any>(null),
     [question, ask] = useState(""),
-    [answer, say] = useState(""),
+    [thread, updateThread] = useState<any[]>([]),
+    [returnTo, resume] = useState(0),
     [data, put] = useState<any[]>([]),
     [history, picks] = useState<any[]>([]),
     [q, search] = useState(""),
@@ -133,6 +142,8 @@ function App() {
   useEffect(() => {
     const expire = () => {
       login(null);
+      updateThread([]);
+      ask("");
       stats(undefined);
       picks([]);
       msg("Session expired. Sign in again.");
@@ -172,7 +183,7 @@ function App() {
       {
         3: "/summaries",
         5: "/leaderboard",
-        6: "/chat",
+        6: user ? "/chat?personal=1" : "/chat",
         8: "archive?q=" + encodeURIComponent(q) + "&page=" + offset,
         9: "provider",
       } as any
@@ -204,7 +215,9 @@ function App() {
           });
       if (user && [0, 4].includes(page))
         api("/predictions")
-          .then(picks)
+          .then((r) => {
+            if (ok) picks(r);
+          })
           .catch(() => {});
       if (user?.role === "admin" && page === 12)
         api("admin")
@@ -217,7 +230,15 @@ function App() {
       ok = false;
       clearInterval(t);
     };
-  }, [page, q, offset, signal, user, refresh]);
+  }, [
+    page,
+    q,
+    offset,
+    signal,
+    user,
+    refresh,
+    page === 4 || page === 0 ? s?.overs.length : 0,
+  ]);
   const [showFeed, setFeed] = useState(false),
     [searching, toggleSearch] = useState(false);
   const sections = labels(lang, english);
@@ -271,7 +292,8 @@ function App() {
     login(u);
     localStorage.low = String(!!u.low);
     if (u.language) language(u.language);
-    go(0);
+    go(returnTo);
+    resume(0);
   };
   const google = (remove = false) =>
     services.firebase ? (
@@ -287,153 +309,40 @@ function App() {
     ) : null;
   const signingIn = page === 12 && !user;
   const time = b ? clock(b.time) + " IST" : "";
-  const over = s?.overs.length + 1;
-  const [pick, choose] = useState("");
-  const round = [s?.cycle, s?.innings, over].join("/");
-  const saved = history.find(
-    (h) => h.cycle === s?.cycle && h.innings === s?.innings && h.over === over,
-  );
-  const selected = buckets.find((x) => pick === round + x);
+  const enter = (target: number) => {
+    resume(target);
+    go(12);
+  };
   const predict = (
-    <article>
-      <h2>
-        <Target />
-        Next over prediction
-      </h2>
-      <small>OVER {over} · 10 POINTS FOR A HIT</small>
-      <p>How many runs will they score?</p>
-      {s && !s.done && over <= s.max ? (
-        <div className="flex">
-          {buckets.map((bucket) => (
-            <button
-              key={bucket}
-              disabled={!!saved}
-              aria-pressed={(saved?.bucket || selected) === bucket}
-              onClick={() => choose(round + bucket)}
-            >
-              {bucket}
-            </button>
-          ))}
-          <button
-            className="green submit"
-            disabled={!!saved || !selected}
-            onClick={() =>
-              user
-                ? run(async () => {
-                    await api("/predictions", {
-                      cycle: s.cycle,
-                      innings: s.innings,
-                      over,
-                      bucket: selected,
-                    });
-                    reload(refresh + 1);
-                    msg("Prediction saved");
-                  })
-                : go(12)
-            }
-          >
-            {saved
-              ? "Prediction locked"
-              : user
-                ? "Submit prediction"
-                : "Sign in to submit"}
-          </button>
-        </div>
-      ) : (
-        <p>Predictions locked</p>
-      )}
-      <p>Locks on the first delivery · Virtual points</p>
-    </article>
+    <Prediction
+      compact={page === 0}
+      s={s}
+      user={user}
+      history={history}
+      notify={msg}
+      enter={() => enter(4)}
+      refresh={(x: any) => {
+        if (x)
+          picks((old) =>
+            [x, ...old.filter((p) => p._id !== x._id)].slice(0, 100),
+          );
+        reload((n) => n + 1);
+      }}
+    />
   );
   const assistant = (
-    <article className="askbox">
-      <h2>
-        <Sparkles />
-        Ask the match
-      </h2>
-      <p>Demo innings · Stored stats · {services.ai}</p>
-      <p>
-        Questions may be sent to the configured AI provider. Avoid personal
-        details.
-      </p>
-      {page === 7 && (
-        <div className="flex">
-          {["Current score?", "Who is the top scorer?", "How many sixes?"].map(
-            (q) => (
-              <button key={q} onClick={() => ask(q)}>
-                {q}
-              </button>
-            ),
-          )}
-        </div>
-      )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!user) return go(12);
-          run(async () => say((await api("/ask", { question })).answer));
-        }}
-      >
-        <input
-          aria-label="Question"
-          required
-          placeholder="Who is the top scorer?"
-          value={question}
-          onChange={(e) => ask(e.target.value)}
-        />
-        <div className="flex">
-          <button
-            type="button"
-            onClick={() => {
-              const R =
-                (window as any).SpeechRecognition ||
-                (window as any).webkitSpeechRecognition;
-              if (!R) return msg("Voice unavailable. Type a question.");
-              const r = new R();
-              r.lang =
-                [
-                  "en",
-                  "hi",
-                  "hi",
-                  "ta",
-                  "te",
-                  "kn",
-                  "bn",
-                  "mr",
-                  "gu",
-                  "pa",
-                  "ml",
-                  "or",
-                ][languages.indexOf(lang)] + "-IN";
-              r.onresult = (e: any) => ask(e.results[0][0].transcript);
-              r.onerror = () => msg("Microphone unavailable");
-              r.start();
-            }}
-          >
-            <Mic size={16} />
-            Voice
-          </button>
-          <button className="green">
-            <Send size={16} />
-            Ask
-          </button>
-        </div>
-      </form>
-      {answer && (
-        <p>
-          {answer}{" "}
-          {"speechSynthesis" in window && (
-            <button
-              onClick={() =>
-                speechSynthesis.speak(new SpeechSynthesisUtterance(answer))
-              }
-            >
-              Listen
-            </button>
-          )}
-        </p>
-      )}
-    </article>
+    <AskRoom
+      compact={page === 0}
+      expand={() => go(7)}
+      user={user}
+      services={services}
+      lang={lang}
+      question={question}
+      ask={ask}
+      thread={thread}
+      update={updateThread}
+      enter={() => enter(7)}
+    />
   );
   const feed = (
     <article
@@ -758,87 +667,56 @@ function App() {
           </>
         )}
         {page === 4 && (
-          <>
-            {predict}
-            <Panels go={go} chat={false} />
-            {button(5)}
-            {history.map((h) => (
-              <p key={h._id}>
-                #{h.cycle} · Innings {h.innings} · Over {h.over} · {h.bucket} ·{" "}
-                {h.status} {h.points}
-              </p>
-            ))}
-          </>
+          <div className="fanlayout">
+            <div>
+              {predict}
+              <MorePicks user={user} ball={b} enter={() => enter(4)} />
+              {user && <PickHistory history={history} />}
+            </div>
+            <div>
+              <Panels go={go} chat={false} />
+              {button(5)}
+              <FormGuide user={user} enter={() => enter(4)} />
+            </div>
+          </div>
         )}
         {page === 5 && (
-          <article>
-            {!pending &&
-              !problem &&
-              !data.length &&
-              "No settled predictions yet."}
+          <article className="zone">
+            <h2>
+              <Trophy />
+              Demo leaderboard
+            </h2>
+            {!pending && !problem && !data.length && (
+              <p>No settled predictions yet.</p>
+            )}
             {data.map((x, i) => (
-              <p key={i}>
-                #{i + 1} {x.name} {x._id === user?.id ? "(you)" : ""} ·{" "}
-                {x.points} pts · {x.correct} correct · {x.accuracy}%
-              </p>
+              <div
+                key={x._id}
+                className={"pickrow " + (x._id === user?.id ? "self" : "")}
+              >
+                <div>
+                  <b>
+                    #{i + 1}　{x.name} {x._id === user?.id ? "(you)" : ""}
+                  </b>
+                  <small>
+                    {x.correct} hits · {x.accuracy}% accuracy
+                  </small>
+                </div>
+                <b>{x.points} pts</b>
+              </div>
             ))}
+            {button(4)}
           </article>
         )}
         {page === 6 && (
-          <article className="conversation">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = e.currentTarget;
-                if (!user) return go(12);
-                run(async () => {
-                  await api("/chat", { text: f.message.value });
-                  f.reset();
-                  reload(refresh + 1);
-                });
-              }}
-            >
-              <input
-                required
-                name="message"
-                disabled={!services.moderation}
-                maxLength={280}
-                aria-label="Message"
-                placeholder="Cheer your team 🏏"
-                aria-describedby="privacy"
-              />
-              <p id="privacy">
-                Messages are public and stored. AI moderation may send text to
-                Google Gemini. Keep private information out of chat.
-              </p>
-              <button disabled={!services.moderation}>Send message</button>
-              {!services.moderation && (
-                <p role="status">
-                  Chat is read-only while moderation is unavailable.
-                </p>
-              )}
-            </form>
-            {!pending && !problem && !data.length && <p>No messages yet</p>}
-            {data.map((x) => (
-              <p key={x._id}>
-                <b>{x.name}</b> <small>{clock(x.time)} IST</small>
-                <br />
-                {x.text}
-                {user?.role === "admin" && (
-                  <button
-                    onClick={() =>
-                      run(async () => {
-                        await api("admin/chat/" + x._id, {}, "DELETE");
-                        reload(refresh + 1);
-                      })
-                    }
-                  >
-                    Remove
-                  </button>
-                )}
-              </p>
-            ))}
-          </article>
+          <ChatRoom
+            user={user}
+            services={services}
+            data={data.filter((x) => x?.type === "chat")}
+            loading={pending}
+            refresh={() => reload((n) => n + 1)}
+            enter={() => enter(6)}
+          />
         )}
         {page === 7 && assistant}
         {page === 8 && (
@@ -1206,7 +1084,10 @@ function App() {
               <AccountForm
                 complete={complete}
                 google={google()}
-                guest={() => go(0)}
+                guest={() => {
+                  resume(0);
+                  go(0);
+                }}
               />
             )}
           </article>

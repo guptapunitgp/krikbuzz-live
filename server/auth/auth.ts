@@ -75,11 +75,9 @@ export function accounts(app: Express) {
     let u = await users.findOne({ googleSub: profile.googleSub });
     if (!u) {
       if (await users.findOne({ email: profile.email }))
-        return res
-          .status(409)
-          .json({
-            error: "Account already exists. Use your original sign-in method.",
-          });
+        return res.status(409).json({
+          error: "Account already exists. Use your original sign-in method.",
+        });
       u = { ...profile, id: crypto.randomUUID(), role: "fan", version: 0 };
       await users.insertOne(u);
     }
@@ -125,7 +123,14 @@ export function accounts(app: Express) {
     }
     await mongoose.connection.transaction(async (session) => {
       await db("users").deleteOne({ id: u.id }, { session });
-      for (const table of ["push", "picks", "chat", "outbox"])
+      for (const table of [
+        "push",
+        "picks",
+        "calls",
+        "fixturePicks",
+        "chat",
+        "outbox",
+      ])
         await db(table).deleteMany({ user: u.id }, { session });
     });
     res.sendStatus(204);

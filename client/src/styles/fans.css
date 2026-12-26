@@ -1,0 +1,244 @@
+.guide {
+  margin-top: 16px;
+}
+.guide > select {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.formline {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 14px;
+}
+.formline span {
+  flex: 1;
+  border-radius: 5px;
+  text-align: center;
+  background: var(--border);
+  color: var(--fg);
+  font-weight: bold;
+}
+.formline .W {
+  background: var(--green);
+  color: var(--bg);
+}
+.zone .chatmedia,
+.attachment img {
+  display: block;
+  max-width: 100%;
+  width: 240px;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 12px;
+  margin: 8px 0;
+}
+.attachment img {
+  width: 120px;
+}
+.room .sticker {
+  display: inline-block;
+  transform: rotate(-3deg);
+  padding: 10px 14px;
+  margin: 6px 2px;
+  background: linear-gradient(130deg, #bbff46, #30efbf);
+  border: 2px solid #fff;
+  color: #06271d;
+  font-weight: 950;
+  font-style: italic;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  border-radius: 22px 7px 22px 5px;
+}
+.room .chips:has(.sticker) {
+  flex-wrap: wrap;
+}
+.room .attachment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.calls .chips button {
+  flex: 1;
+  white-space: nowrap;
+}
+.zone {
+  min-width: 0;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.zone.room,
+.zone.askbox {
+  max-width: 720px;
+}
+.zone h2 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.zone h2 small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.zone .hint,
+.zone .limit,
+.zone time {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.zone .limit {
+  text-align: right;
+}
+.zone .wide {
+  width: 100%;
+}
+.zone .stream {
+  overflow: auto;
+  height: clamp(160px, 39dvh, 440px);
+  padding: 10px 2px;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--border);
+}
+.zone .empty {
+  text-align: center;
+  margin: 52px 0;
+  color: var(--muted);
+}
+.zone .bubble {
+  max-width: 92%;
+  width: fit-content;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 4px 16px 16px;
+}
+.zone .bubble.mine,
+.zone .self {
+  margin-left: auto;
+  border-radius: 16px 4px 16px 16px;
+  background: color-mix(in srgb, var(--green) 13%, var(--card));
+}
+.zone .bubble b,
+.trend b {
+  color: var(--green);
+}
+.zone .bubble small,
+.pickrow small {
+  display: block;
+  letter-spacing: 0;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.zone .bubble button {
+  display: flex;
+  min-height: 32px;
+  font-size: 12px;
+  margin-top: 7px;
+  padding: 4px 9px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.chips button {
+  min-height: 36px;
+  font-size: 13px;
+  border-radius: 24px;
+  background: var(--bg);
+  padding: 7px 11px;
+}
+.zone .compose {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.zone .compose input {
+  flex: 1;
+  min-width: 0;
+}
+.zone input:not([type="checkbox"]) {
+  background: var(--bg);
+  font-size: 16px;
+}
+.zone .flex button {
+  flex: 1;
+}
+.zone [role="alert"] {
+  border-left: 3px solid coral;
+  padding: 8px 10px;
+  background: var(--bg);
+}
+.fanlayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.fanlayout .forecast button {
+  font-size: 17px;
+  min-height: 54px;
+}
+.forecast button[aria-pressed="true"]:disabled {
+  opacity: 1;
+}
+.trend {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0;
+}
+.trend div {
+  flex: 1;
+  padding: 8px 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  text-align: center;
+  font-size: 12px;
+}
+.trend b {
+  display: block;
+  font-size: 18px;
+}
+.pickrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 6px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.pickrow > :last-child {
+  font-weight: 700;
+  color: var(--green);
+  text-align: right;
+}
+@media (max-width: 900px) {
+  .fanlayout {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  .zone.room .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .zone.room .chips button {
+    flex: none;
+  }
+  .zone .stream {
+    height: clamp(145px, 37dvh, 380px);
+  }
+  .zone.room h2 {
+    margin-bottom: 4px;
+  }
+  .zone.room .hint {
+    margin: 6px 0;
+  }
+  .zone.room {
+    padding: 12px;
+  }
+}

@@ -29,6 +29,7 @@ try {
     });
   Object.assign(process.env, {
     KRIKBUZZ_LOCAL: "1",
+    LOCAL_CHAT_RULES: "1",
     MONGO_URI: "mongodb://127.0.0.1:27191/krikbuzz?replicaSet=rs0",
     REDIS_URL: infra.redis ? "redis://127.0.0.1:16381" : "",
     PORT: String(port),
@@ -36,7 +37,7 @@ try {
     ROLE: "all",
     JWT_SECRET: readFileSync(key, "utf8").trim(),
     ARCHIVE_ZIP: resolve(".local/all.zip"),
-    GEMINI_API_KEY: "",
+    LOCAL_INTERACTIVE_AI: "1",
     OLLAMA_MODEL: "",
     CRICKET_KEY: "",
     VAPID_PRIVATE: "",

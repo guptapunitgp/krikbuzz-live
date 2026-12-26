@@ -60,7 +60,7 @@ export async function ingest(path: string) {
       },
       { upsert: true },
     );
-    if (++n % 1000 === 0) console.log("Imported so far",n);
+    if (++n % 1000 === 0) console.log("Imported so far", n);
   }
   return n;
 }
@@ -93,6 +93,10 @@ export async function real() {
         data: z
           .array(
             z.object({
+              id: z.string().nullish(),
+              teams: z.array(z.string()).nullish(),
+              dateTimeGMT: z.string().nullish(),
+              matchWinner: z.string().nullish(),
               name: z.string(),
               date: z.string(),
               status: z.string(),
@@ -119,6 +123,10 @@ export async function real() {
       time: Date.now(),
       next: Date.now() + (j.data.length ? 900000 : 3600000),
       matches: j.data.map((m: any) => ({
+        id: m.id,
+        teams: m.teams,
+        dateTimeGMT: m.dateTimeGMT,
+        winner: m.matchWinner,
         name: m.name,
         phase: m.matchEnded
           ? "Recent"
@@ -138,6 +146,19 @@ export async function real() {
         { $set: snapshot },
         { session, upsert: true },
       );
+      for (const m of snapshot.matches) {
+        if (
+          m.id &&
+          m.phase === "Recent" &&
+          m.winner &&
+          m.teams?.includes(m.winner)
+        )
+          await db("fixturePicks").updateMany(
+            { match: m.id, result: null },
+            { $set: { result: m.winner } },
+            { session },
+          );
+      }
       await enqueue(
         {
           type: "provider",

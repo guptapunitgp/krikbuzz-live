@@ -1,3 +1,4 @@
+import { settleCalls } from "./calls";
 import mongoose from "mongoose";
 import { db, enqueue, env } from "../infra/db";
 import { next, outcome, deliver, points } from "./engine";
@@ -45,6 +46,7 @@ export async function tick(force = false) {
             b.complete || s.done
               ? {
                   status: "settled",
+                  actual: s.overs[b.over - 1],
                   points: points(bucket, s.overs[b.over - 1]),
                 }
               : { status: "locked" },
@@ -57,6 +59,7 @@ export async function tick(force = false) {
         { $set: { status: "void" } },
         opts,
       );
+    await settleCalls(b, session);
     await enqueue(b, session);
     if (b.complete || s.done)
       await enqueue({ type: "leaderboard", matchId: "demo" }, session);

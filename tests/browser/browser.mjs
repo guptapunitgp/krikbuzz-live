@@ -91,7 +91,7 @@ for (const channel of ["chrome", "msedge"]) {
     await p.locator("aside button").nth(9).click();
     await p.getByText("Provider unavailable").waitFor({ timeout: 6000 });
     await p.locator("aside button").nth(6).click();
-    await p.getByText(/Chat is read-only/).waitFor({ timeout: 6000 });
+    await p.getByText(/Chat is read-only|Basic rule filter only|AI moderation/).waitFor({ timeout: 6000 });
     await p.locator("aside button").nth(8).click();
     await p.waitForSelector(".list", { timeout: 5000 });
     await p.locator(".list").first().click();
