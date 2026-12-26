@@ -1,3 +1,4 @@
+import { googleIdentity, firebaseConfig } from "./google";
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -17,6 +18,7 @@ export const identity = (u: any) => ({
   name: u.name,
   email: u.email,
   role: u.role,
+  provider: u.googleSub ? "google" : "password",
 });
 export async function register(body: any, role = "fan") {
   const data = credentials
@@ -54,6 +56,35 @@ export const admin: RequestHandler = (_, res, next) => {
   else res.status(403).json({ error: "Admin only" });
 };
 export function accounts(app: Express) {
+  const sessionFor = (u: any) => ({
+    token: jwt.sign({ sub: u.id, v: u.version }, env.JWT_SECRET!, {
+      expiresIn: "7d",
+    }),
+    user: identity(u),
+  });
+  app.post("/api/auth/google", async (req, res) => {
+    if (!firebaseConfig())
+      return res.status(503).json({ error: "Google sign-in is unavailable" });
+    if (!(await limit("auth:" + req.ip, 20, 60000))) return res.sendStatus(429);
+    const profile = await googleIdentity(req.body?.credential);
+    if (!profile)
+      return res
+        .status(401)
+        .json({ error: "Google sign-in could not be verified. Try again." });
+    const users = db("users");
+    let u = await users.findOne({ googleSub: profile.googleSub });
+    if (!u) {
+      if (await users.findOne({ email: profile.email }))
+        return res
+          .status(409)
+          .json({
+            error: "Account already exists. Use your original sign-in method.",
+          });
+      u = { ...profile, id: crypto.randomUUID(), role: "fan", version: 0 };
+      await users.insertOne(u);
+    }
+    res.json(sessionFor(u));
+  });
   for (const route of ["signup", "login"])
     app.post("/api/auth/" + route, async (req, res) => {
       if (!(await limit("auth:" + req.ip, 20, 60000)))
@@ -65,15 +96,11 @@ export function accounts(app: Express) {
           : await db("users").findOne({ email: data.email });
       if (
         !u ||
-        (route === "login" && !(await bcrypt.compare(data.password, u.hash)))
+        (route === "login" &&
+          (!u.hash || !(await bcrypt.compare(data.password, u.hash))))
       )
         return res.status(401).json({ error: "Invalid credentials" });
-      res.json({
-        token: jwt.sign({ sub: u.id, v: u.version }, env.JWT_SECRET!, {
-          expiresIn: "7d",
-        }),
-        user: identity(u),
-      });
+      res.json(sessionFor(u));
     });
   app.post("/api/auth/logout", auth, async (_, res) => {
     await db("users").updateOne(
@@ -85,9 +112,17 @@ export function accounts(app: Express) {
   app.delete("/api/profile", auth, async (req, res) => {
     const u = res.locals.user;
     if (!(await limit("delete:" + u.id, 5, 60000))) return res.sendStatus(429);
-    const pass = credentials.shape.password.parse(req.body?.password);
-    if (!(await bcrypt.compare(pass, u.hash)))
-      return res.status(401).json({ error: "Incorrect password" });
+    if (u.googleSub) {
+      const profile = await googleIdentity(req.body?.credential);
+      if (profile?.googleSub !== u.googleSub)
+        return res
+          .status(401)
+          .json({ error: "Confirm with the same Google account." });
+    } else {
+      const pass = credentials.shape.password.parse(req.body?.password);
+      if (!(await bcrypt.compare(pass, u.hash)))
+        return res.status(401).json({ error: "Incorrect password" });
+    }
     await mongoose.connection.transaction(async (session) => {
       await db("users").deleteOne({ id: u.id }, { session });
       for (const table of ["push", "picks", "chat", "outbox"])

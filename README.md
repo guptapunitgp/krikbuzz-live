@@ -46,3 +46,13 @@ Run `git ls-files` for the complete tracked tree. client/src contains the React 
 Run `npm run test` against the loopback replica with an unbilled test configuration. Tests create and drop a unique temporary database. Run `npm run load` with both servers running, then `node scripts/browser.mjs` with Chrome and Edge installed and archive populated. Run `npm audit` and `docker compose config --quiet`. See [engineering and evaluation report](REPORT.md).
 
 
+
+## Google sign-in through Firebase Authentication
+
+Use an unbilled Spark project. In the [Firebase console](https://console.firebase.google.com/) register a Web app, enable Google under Authentication → Sign-in method and authorize localhost plus each deployed frontend hostname under Authentication → Settings → Authorized domains. Follow the [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin).
+
+Copy the web config values projectId, appId and apiKey into FIREBASE_PROJECT_ID, FIREBASE_APP_ID and FIREBASE_API_KEY in the server .env. These are browser configuration values. Never supply a private key, OAuth client secret or Admin SDK JSON here. Use the default project.firebaseapp.com auth domain. Restart each Node API instance. Without configuration only email sign-in appears.
+
+Open Profile → Continue with Google. The popup uses memory-only Firebase persistence. The server checks Firebase ID tokens using the [Admin SDK](https://firebase.google.com/docs/auth/admin/verify-id-tokens), verified email, Google provider, recent authentication and single-use exchange. A Firebase project and UID identify each fan. Existing email accounts stay separate and cannot be claimed by matching email. Signing out invalidates Krikbuzz sessions. Deletion requires confirming the same Google identity and removes the app data before requesting Firebase identity removal. Use a dedicated Firebase project because identity deletion affects other apps sharing that project.
+
+The local test suite injects verified claims only in tests. Firefox checked the configured button and email workflow. A real popup, session restoration, logout and Google account removal must still be verified with a dedicated test user in the configured project.

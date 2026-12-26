@@ -1,4 +1,6 @@
-import { expect, test, afterAll } from "vitest";
+import { initializeApp, deleteApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { vi, expect, test, afterAll } from "vitest";
 import request from "supertest";
 import mongoose from "mongoose";
 import {
@@ -139,6 +141,57 @@ test("official routes with isolated replica, real limits and injected moderation
   await app.get("/api/health").expect({ status: "ok" });
   const signup = await app.post("/api/auth/signup").send(user).expect(200);
   expect(signup.body.user.role).toBe("fan");
+  const google = (credential: string) =>
+    app.post("/api/auth/google").send({ credential });
+  delete env.FIREBASE_PROJECT_ID;
+  await google("disabled").expect(503);
+  Object.assign(env, {
+    FIREBASE_PROJECT_ID: "krikbuzz-test",
+    FIREBASE_APP_ID: "test",
+    FIREBASE_API_KEY: "test",
+  });
+  const fb = initializeApp({ projectId: "krikbuzz-test" }, "krikbuzz-test");
+  try {
+    await google("invalid-token").expect(401);
+    const now = Math.floor(Date.now() / 1000);
+    const verify = vi
+      .spyOn(getAuth(fb), "verifyIdToken")
+      .mockImplementation(
+        async (t: string) =>
+          ({
+            uid: t === "other" ? "other" : "fan1",
+            email: t === "existing" ? user.email : "google@example.com",
+            email_verified: t !== "unverified",
+            auth_time: now - (t === "old" ? 400 : 0),
+            exp: now + 3600,
+            firebase: {
+              sign_in_provider: t === "wrong" ? "password" : "google.com",
+            },
+          }) as any,
+      );
+    for (const t of ["unverified", "old", "wrong"]) await google(t).expect(401);
+    await google("existing").expect(409);
+    const first = await google("first").expect(200);
+    expect(first.body.user).toMatchObject({ role: "fan", provider: "google" });
+    await google("first").expect(401);
+    const again = await google("again").expect(200);
+    expect(again.body.user.id).toBe(first.body.user.id);
+    await app
+      .post("/api/auth/login")
+      .send({ email: "google@example.com", password: user.password })
+      .expect(401);
+    const remove = (credential: string) =>
+      app
+        .delete("/api/profile")
+        .set("Authorization", "Bearer " + again.body.token)
+        .send({ credential });
+    await remove("other").expect(401);
+    await remove("confirmed").expect(204);
+    verify.mockRestore();
+  } finally {
+    await deleteApp(fb);
+    delete env.FIREBASE_PROJECT_ID;
+  }
   await app.post("/api/auth/signup").send(user).expect(409);
   await app
     .post("/api/auth/login")

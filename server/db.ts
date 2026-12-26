@@ -37,6 +37,14 @@ export async function connect() {
   await db("incidents").createIndex({ at: 1 }, { expireAfterSeconds: 604800 });
   await db("outbox").createIndex({ due: 1 });
   await db("instances").createIndex({ seen: 1 }, { expireAfterSeconds: 60 });
+  await db("firebaseExchanges").createIndex(
+    { expires: 1 },
+    { expireAfterSeconds: 0 },
+  );
+  await db("users").createIndex(
+    { googleSub: 1 },
+    { unique: true, sparse: true },
+  );
   await db("users").createIndex({ id: 1 }, { unique: true });
   await db("balls").createIndex({ "score.done": 1, seq: -1 });
   await db("picks").createIndex({ matchId: 1, user: 1, points: 1 });

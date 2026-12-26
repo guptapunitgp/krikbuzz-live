@@ -76,6 +76,7 @@ function Brand() {
     </span>
   );
 }
+const GoogleButton = React.lazy(() => import("./GoogleButton"));
 function App() {
   const [pending, loading] = useState(false);
   const [services, service] = useState<any>({}),
@@ -244,6 +245,26 @@ function App() {
       </button>
     );
   };
+  const complete = async (token: string) => {
+    localStorage.token = token;
+    const u = await api("profile");
+    login(u);
+    localStorage.low = String(!!u.low);
+    if (u.language) language(u.language);
+    go(0);
+  };
+  const google = (remove = false) =>
+    services.firebase ? (
+      <React.Suspense fallback={<p>Loading Google sign-in…</p>}>
+        <GoogleButton
+          complete={complete}
+          config={services.firebase}
+          remove={remove}
+        />
+      </React.Suspense>
+    ) : remove ? (
+      <p>Google verification unavailable.</p>
+    ) : null;
   const time = b ? clock(b.time) + " IST" : "";
   const over = s?.overs.length + 1;
   const [pick, choose] = useState(""),
@@ -1106,6 +1127,7 @@ function App() {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
+                      if (user.provider === "google") return;
                       const f = e.currentTarget;
                       run(async () => {
                         await api(
@@ -1125,21 +1147,27 @@ function App() {
                       messages and alert subscriptions. Messages saved before
                       account linking may remain.
                     </p>
-                    <label>
-                      Current password
-                      <input
-                        name="pass"
-                        type="password"
-                        autoComplete="current-password"
-                        required
-                        minLength={8}
-                      />
-                    </label>
+                    {user.provider !== "google" && (
+                      <label>
+                        Current password
+                        <input
+                          name="pass"
+                          type="password"
+                          autoComplete="current-password"
+                          required
+                          minLength={8}
+                        />
+                      </label>
+                    )}
                     <label>
                       <input type="checkbox" required /> I understand this
                       cannot be undone.
                     </label>
-                    <button>Delete permanently</button>
+                    {user.provider === "google" ? (
+                      google(true)
+                    ) : (
+                      <button>Delete permanently</button>
+                    )}
                   </form>
                 </details>
                 {admin && (
@@ -1164,12 +1192,7 @@ function App() {
                       "auth/" + (signup ? "signup" : "login"),
                       body,
                     );
-                    localStorage.token = r.token;
-                    const u = await api("profile");
-                    login(u);
-                    localStorage.low = String(!!u.low);
-                    if (u.language) language(u.language);
-                    go(0);
+                    await complete(r.token);
                   });
                 }}
               >
@@ -1190,6 +1213,7 @@ function App() {
                     ))}
                   </div>
                 </div>
+                {google()}
                 {signup && (
                   <input
                     required

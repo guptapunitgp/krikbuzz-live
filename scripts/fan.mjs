@@ -1,11 +1,14 @@
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-const browser = await chromium.launch({ channel: "chrome" });
+const useFirefox = process.env.TEST_BROWSER === "firefox";
+const browser = useFirefox
+  ? await firefox.launch()
+  : await chromium.launch({ channel: "chrome" });
 try {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 840 },
-    isMobile: true,
+    isMobile: !useFirefox,
     hasTouch: true,
   });
   const p = await ctx.newPage();
@@ -20,6 +23,8 @@ try {
   };
   await p.goto("http://localhost:4200");
   await btn("Sign in");
+  if (useFirefox)
+    await p.getByText("Continue with Google", { exact: true }).waitFor();
   await btn("Sign up");
   await p.getByLabel("Name", { exact: true }).fill("Test fan");
   await credentials();

@@ -1,3 +1,4 @@
+import { firebaseConfig } from "./google";
 import { inningsAnalysis } from "../packages/shared/cricket";
 import { selectReport } from "./ai";
 import { operations, incident, startImport } from "./operations";
@@ -21,11 +22,34 @@ export function api(count = () => 0, check = moderate) {
   app.use(
     cors({ origin: env.ORIGIN }),
     helmet({
+      crossOriginOpenerPolicy: {
+        policy: firebaseConfig() ? "same-origin-allow-popups" : "same-origin",
+      },
+      referrerPolicy: { policy: "strict-origin-when-cross-origin" },
       strictTransportSecurity: env.ORIGIN?.startsWith("https:")
         ? undefined
         : false,
       contentSecurityPolicy: {
-        directives: { "upgrade-insecure-requests": null },
+        directives: {
+          "upgrade-insecure-requests": null,
+          ...(firebaseConfig()
+            ? {
+                "script-src": ["'self'", "https://apis.google.com"],
+                "frame-src": [
+                  "'self'",
+                  "https://" + firebaseConfig()!.authDomain,
+                ],
+                "connect-src": [
+                  "'self'",
+                  "https://identitytoolkit.googleapis.com",
+                  "https://securetoken.googleapis.com",
+                  "https://www.googleapis.com",
+                  "https://apis.google.com",
+                  "https://" + firebaseConfig()!.authDomain,
+                ],
+              }
+            : {}),
+        },
       },
     }),
     express.json({ limit: "12kb" }),
@@ -43,6 +67,7 @@ export function api(count = () => 0, check = moderate) {
       !!env.GEMINI_API_KEY &&
       (usage?.calls || 0) < Number(env.AI_DAILY_LIMIT || 15);
     res.json({
+      firebase: firebaseConfig(),
       ai: gemini
         ? "Gemini configured"
         : env.OLLAMA_MODEL
