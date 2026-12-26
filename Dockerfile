@@ -5,4 +5,4 @@ RUN npm ci
 COPY . .
 RUN npm run build
 USER node
-CMD ["node","--import","tsx","server/main.ts"]
+CMD ["node","--env-file-if-exists=/etc/secrets/krikbuzz.env","--import","tsx","server/main.ts"]
