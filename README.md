@@ -1,16 +1,29 @@
 # Krikbuzz Live
 
-Every Ball. Every Language. Every Fan.
+## Problem statement
 
-[Feature inventory and comparison](docs/KRIKBUZZ_FEATURE_PARITY.md) · [Latest hackathon checks](docs/HACKATHON_COMPLIANCE.md)
+A cricket fan on a train loses signal during a chase. Two overs later, the score has changed, a new batter is on strike and the required run rate has climbed. The fan wants to know **what changed, why it matters and whether there is still time to make a prediction**. Finding those answers can mean scrolling through commentary, checking a scorecard and piecing together messages from friends.
 
-Open Discover for the IPL table, historical results, series, teams, players and filtered records. Save comma-separated full team names in Profile to personalize the featured feed.
+Krikbuzz Live brings the score, delivery history, match questions and fan participation into one match centre. Our goal is to help someone who missed part of a match catch up quickly and confidently, even on an unreliable mobile connection.
 
-**Local hackathon build, incomplete for production.** No paid service was purchased. The demo is synthetic. All historical data comes from [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Coverage depends on released files.
+## How we addressed it
 
-## What we learned
+1. **Keep the match readable offline.** Save the last available scorecard on the device so the fan can reopen it during a connection drop.
+2. **Recover the missing play.** When the connection returns, request deliveries after the last one the device applied. Replay them in order so a wicket or boundary is counted once.
+3. **Explain the chase.** Show the scorecard, recent overs and required rate together. Ask the Match answers supported questions using recorded innings facts.
+4. **Let fans rejoin fairly.** Check predictions against the server’s match state, settle them from recorded outcomes and keep moderated chat alongside the action.
 
-[Read the project retrospective](docs/PROJECT_RETROSPECTIVE.md) for the problems we found, how we fixed them and what still needs testing. It covers missed deliveries, sign-in failures, prediction fairness, AI limits, news outages and our next deployment steps.
+**What works today.** In two local tests, 50 clients received all 12 expected deliveries each, including 20 clients that reconnected. The live experience uses a simulation called `demo`. The historical archive uses [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Public deployment, authorized live coverage and the time real fans need to catch up remain unverified.
+
+## Where we go next
+
+Our first priority is to measure how quickly fans can correctly explain a missed passage of play. We will compare the current experience with a short **“Since you left”** recap, then test it on real phones, weak connections and regional-language questions. Public release also depends on a permitted live feed and hosting that fits the ₹0 budget.
+
+[Read the step-by-step solution and improvement plan](docs/PROJECT_RETROSPECTIVE.md) · [Feature comparison](docs/KRIKBUZZ_FEATURE_PARITY.md) · [Hackathon checks](docs/HACKATHON_COMPLIANCE.md)
+
+## Explore the archive
+
+Open Discover for IPL tables, historical results, series, teams, players and filtered records. Save comma-separated full team names in Profile to personalize the featured feed.
 
 ## Release documents
 

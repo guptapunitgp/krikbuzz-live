@@ -1,12 +1,35 @@
-# Krikbuzz Live project retrospective
+# How Krikbuzz Live helps fans catch up after missing play
 
-## The problem we set out to solve
+## Problem statement
 
-A fan following a close chase might switch to chat, lose connectivity and return two overs later. They need to know what happened, whether their prediction counted and how current the score is. We built a shared match centre that keeps those activities together. The ₹0 budget also meant the app had to remain useful when an external service ran out of quota.
+When a fan misses two overs, a new score tells them where the match stands. It leaves a harder question unanswered. **Which events changed the chase while I was away?** A wicket, a quiet over and a revised target can each change how a fan interprets the same score.
 
-The project runs locally. The always-live match named `demo` is simulated. Historical results come from Cricsheet. We have yet to verify a public deployment or an authorized real-time cricket feed.
+We designed for Indian cricket fans who follow matches in short breaks, switch between apps or travel through weak mobile coverage. Our working assumption is that reconstructing the match across several screens costs time and can lead to mistakes. We still need to measure that with fans.
 
-## What went wrong and how we addressed it
+## How we worked through the problem
+
+Consider a fan who closes the match centre just before a wicket and comes back after the next over. This is an illustrative journey through the simulated match.
+
+| Step | What the fan needs | What we built and why |
+|---|---|---|
+| 1. Establish a starting point | “What was the score when I lost signal?” | The service worker and IndexedDB make the saved scorecard available offline. A saved snapshot gives the fan a reference while the network is down. |
+| 2. Restore missing events | “Did I miss a wicket?” | MongoDB stores deliveries in sequence. On reconnect, the client supplies its last applied sequence and receives subsequent events in order. This lets the app reconstruct the gap across server changes. |
+| 3. Understand the impact | “How hard is the chase now?” | Recent overs, batting figures and run rates use the recorded events. Ask the Match can return a calculated figure such as the required rate. Unsupported questions can be declined. |
+| 4. Return to the conversation | “Can I discuss the wicket and make my next pick?” | Match chat shares moderated messages across devices. The server checks the current delivery before accepting a next-ball pick, so a fan returning to an old screen cannot predict a known outcome. |
+| 5. Check the result | “Did my prediction count?” | The server compares the saved choice with the recorded outcome. Personal predictions and the next-over points competition have separate histories. |
+
+The app can recover deliveries and present the evidence. **Fans still have to identify the turning point themselves.** That remaining effort is the focus of the next experiment.
+
+## How we will measure improvement
+
+Our primary measure is **time to a correct catch-up**. Start timing when a participant reopens the match. Stop when they correctly identify the current score, the most consequential missed event specified in the test scenario and the chase requirement. Record incorrect answers and unfinished attempts separately so a fast wrong answer cannot improve the result.
+
+1. **Measure the baseline.** Give participants two comparable recorded chases. Hide two overs in each. Use the current match centre for one and the proposed recap for the other. Alternate the order across participants to reduce practice effects.
+2. **Build the smallest useful recap.** Compare the last viewed delivery with the current sequence. Show runs added, wickets lost and the change in required rate. Link each wicket to its delivery. Hide the rate comparison if the target changed or the innings ended, and explain why.
+3. **Decide whether the recap helps.** Aim for a 30% reduction in median catch-up time with no drop in the proportion of fully correct answers. Report sample size, mistakes and incomplete attempts. This is a proposed target, not a measured result.
+4. **Use failures to choose the next improvement.** If delivery recovery dominates the wait, reduce replay payloads. If fans misread saved scores, make the snapshot time more prominent. If they misunderstand the rate change, revise the wording and test it with native speakers.
+
+## Engineering decisions and verification
 
 ### Fans could miss a delivery after reconnecting
 
@@ -54,7 +77,7 @@ Running npm from the parent folder produced ENOENT, and starting another server 
 
 We added a [Docker build](../Dockerfile) and a [free Render configuration](../render.yaml). Hosting authentication blocked deployment. A successful local build only verifies that the application compiles and bundles.
 
-## What we would improve next
+## Public release priorities
 
 | Priority | Work | How we will know it works |
 |---|---|---|
