@@ -12,7 +12,7 @@ export default {
       },
       workbox: {
         importScripts: ["/push.js"],
-        globPatterns: ["**/*.{js,html,svg,css}"],
+        globPatterns: ["**/*.{js,html,svg,css,jpg}"],
       },
     }),
   ],

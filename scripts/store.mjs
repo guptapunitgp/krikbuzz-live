@@ -24,7 +24,7 @@ for (const channel of ["chrome", "msedge"]) {
       );
       assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth));
       if (name === "Swiggy") {
-        await p.getByText("+ Pizza").click();
+        await p.getByRole("button", { name: "+ Pizza", exact: true }).click();
         const seq = await p.locator(".shop-score p").textContent();
         await p.waitForFunction(
           (old) => document.querySelector(".shop-score p").textContent !== old,

@@ -1,3 +1,5 @@
+import { MatchHeader } from "./MatchHeader";
+import { Search, CircleUserRound } from "lucide-react";
 import { labels } from "./languages";
 import { Operations } from "./Operations";
 import { Store } from "./Store";
@@ -24,6 +26,10 @@ import { rate, overs } from "../../server/engine";
 import { api, useLive } from "./live";
 import { get, set } from "idb-keyval";
 import "./style.css";
+import "./match.css";
+import "./polish.css";
+import { Panels, Figures } from "./LivePanels";
+import { House, CalendarDays } from "lucide-react";
 const clock = (time: number) =>
   new Date(time).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
 const english = [
@@ -43,7 +49,7 @@ const english = [
   "Discover",
 ];
 const icons = [
-  Radio,
+  House,
   ChartColumn,
   ChartColumn,
   Sparkles,
@@ -52,12 +58,19 @@ const icons = [
   MessageSquare,
   Sparkles,
   History,
-  Radio,
+  CalendarDays,
   ShoppingBag,
   Bell,
   User,
   History,
 ];
+function Brand() {
+  return (
+    <span className="brand">
+      <i>K</i>Krikbuzz <em>Live</em>
+    </span>
+  );
+}
 function App() {
   const [pending, loading] = useState(false);
   const [services, service] = useState<any>({}),
@@ -179,28 +192,54 @@ function App() {
       clearInterval(t);
     };
   }, [page, q, offset, signal, user, refresh]);
+  const [showFeed, setFeed] = useState(false),
+    [searching, toggleSearch] = useState(false);
   const sections = labels(lang, english);
   const [catalog, setCatalog] = useState({ q: "", view: "Results", id: 0 });
-  const button = (i: number) => {
+  const button = (i: number, short = false) => {
     const Icon = icons[i];
     return (
       <button
         key={i}
         className={page === i ? "active" : ""}
-        onClick={() => go(i)}
+        onClick={() => {
+          toggleSearch(false);
+          go(i);
+          if (i === 0) {
+            setFeed(false);
+            detailSet(null);
+          }
+        }}
       >
         <Icon size={18} />
-        {sections[i]}
+        {short && lang === "English"
+          ? (
+              {
+                0: "Home",
+                9: "Matches",
+                4: "Predict",
+                6: "Chat",
+                7: "Ask AI",
+              } as any
+            )[i]
+          : sections[i]}
       </button>
     );
   };
   const time = b ? clock(b.time) + " IST" : "";
   const over = s?.overs.length + 1;
+  const [pick, choose] = useState(""),
+    [visible, reveal] = useState(false);
+  const round = [s?.cycle, s?.innings, over].join("/");
+  const saved = history.find(
+    (h) => h.cycle === s?.cycle && h.innings === s?.innings && h.over === over,
+  );
+  const selected = buckets.find((x) => pick === round + x);
   const predict = (
     <article>
       <h2>
         <Target />
-        Predict the over
+        Next over prediction
       </h2>
       <small>OVER {over} · 10 POINTS FOR A HIT</small>
       <p>How many runs will they score?</p>
@@ -209,30 +248,37 @@ function App() {
           {buckets.map((bucket) => (
             <button
               key={bucket}
-              disabled={history.some(
-                (h) =>
-                  h.cycle === s.cycle &&
-                  h.innings === s.innings &&
-                  h.over === over,
-              )}
-              onClick={() =>
-                user
-                  ? run(async () => {
-                      await api("/predictions", {
-                        cycle: s.cycle,
-                        innings: s.innings,
-                        over,
-                        bucket,
-                      });
-                      reload(refresh + 1);
-                      msg("Prediction saved");
-                    })
-                  : go(12)
-              }
+              disabled={!!saved}
+              aria-pressed={(saved?.bucket || selected) === bucket}
+              onClick={() => choose(round + bucket)}
             >
               {bucket}
             </button>
           ))}
+          <button
+            className="green submit"
+            disabled={!!saved || !selected}
+            onClick={() =>
+              user
+                ? run(async () => {
+                    await api("/predictions", {
+                      cycle: s.cycle,
+                      innings: s.innings,
+                      over,
+                      bucket: selected,
+                    });
+                    reload(refresh + 1);
+                    msg("Prediction saved");
+                  })
+                : go(12)
+            }
+          >
+            {saved
+              ? "Prediction locked"
+              : user
+                ? "Submit prediction"
+                : "Sign in to submit"}
+          </button>
         </div>
       ) : (
         <p>Predictions locked</p>
@@ -241,7 +287,7 @@ function App() {
     </article>
   );
   const assistant = (
-    <article>
+    <article className="askbox">
       <h2>
         <Sparkles />
         Ask the match
@@ -251,6 +297,17 @@ function App() {
         Questions may be sent to the configured AI provider. Avoid personal
         details.
       </p>
+      {page === 7 && (
+        <div className="flex">
+          {["Current score?", "Who is the top scorer?", "How many sixes?"].map(
+            (q) => (
+              <button key={q} onClick={() => ask(q)}>
+                {q}
+              </button>
+            ),
+          )}
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -320,7 +377,11 @@ function App() {
     </article>
   );
   const feed = (
-    <article>
+    <article
+      className="deliveries"
+      tabIndex={0}
+      aria-label="Ball by ball commentary"
+    >
       <h2>
         <Radio />
         Ball by ball
@@ -347,7 +408,7 @@ function App() {
                       B: "bye",
                       Lb: "leg bye",
                     } as any
-                  )[x.mark] || x.runs + " runs")}
+                  )[x.mark] || x.runs + (x.runs === 1 ? " run" : " runs"))}
             </div>
           </div>
         ))}
@@ -357,16 +418,26 @@ function App() {
     <>
       <aside>
         <h2>
-          <img width="32" src="/ball.svg" alt="" />
-          Krikbuzz <em>LIVE</em>
+          <Brand />
         </h2>
         {sections.map((_, i) => button(i))}
       </aside>
-      <main>
-        <header>
+      <main className={page === 0 && !detail ? "match-page" : ""}>
+        <header
+          className={searching ? "open-search" : page === 12 ? "settings" : ""}
+        >
           <b>
-            Krikbuzz <em>LIVE</em>
+            <Brand />
           </b>
+          <button
+            className="mobile-search"
+            title="Search and settings"
+            aria-label="Toggle search"
+            aria-expanded={searching}
+            onClick={() => toggleSearch(!searching)}
+          >
+            <Search size={22} />
+          </button>
           <span role="status">● {status}</span>
           <form
             role="search"
@@ -380,6 +451,7 @@ function App() {
                 id: catalog.id + 1,
               });
               detailSet(null);
+              toggleSearch(false);
               go(13);
               window.scrollTo(0, 0);
             }}
@@ -421,9 +493,35 @@ function App() {
           <button aria-label="Alerts" onClick={() => go(11)}>
             <Bell size={18} />
           </button>
-          <button onClick={() => go(12)}>{user?.name || "Sign in"}</button>
+          <button
+            className="account"
+            aria-label={user?.name || "Sign in"}
+            onClick={() => go(12)}
+          >
+            <CircleUserRound size={25} />
+            <span>{user?.name || "Sign in"}</span>
+          </button>
         </header>
-        <nav>{[0, 13, 9, 8, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map(button)}</nav>
+        <nav className={searching ? "all-nav expanded" : "all-nav"}>
+          {[0, 13, 9, 8, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map((i) => button(i))}
+        </nav>
+        <nav className="quick-nav">
+          {[0, 9, 13, 8, 6].map((n, i) => (
+            <button
+              key={n}
+              aria-current={page === n ? "page" : undefined}
+              onClick={() => {
+                go(n);
+                setFeed(false);
+                detailSet(null);
+              }}
+            >
+              {lang === "English"
+                ? ["Live", "Matches", "Discover", "Archive", "Chat"][i]
+                : sections[n]}
+            </button>
+          ))}
+        </nav>
         <h1>{sections[page]}</h1>
         {pending && !data.length && (
           <div role="status" className="skeleton">
@@ -456,88 +554,49 @@ function App() {
             />
           </div>
         )}
-        {page === 0 && !detail && <Featured teams={user?.teams} open={open} />}
+
         {page === 0 && !detail && (
-          <div className="grid">
-            <div>
+          <div className={"grid hub" + (showFeed ? " commentary" : "")}>
+            <div className="core">
               {s ? (
-                <section>
-                  <small>
-                    ● SIMULATED ·{" "}
-                    {s.max === 20 ? "T20" : s.max === 10 ? "T10" : "ODI"} ·
-                    INNINGS {s.innings} · #{s.cycle}
-                  </small>
-                  <h2>
-                    India <i>vs</i> Australia
-                  </h2>
-                  <div className="big">
-                    {s.team === "India" ? "IND" : "AUS"}{" "}
-                    <b>
-                      {s.runs}/{s.wickets}
-                    </b>{" "}
-                    <i>({overs(s.legal)})</i>
-                  </div>
-                  <p>
-                    CRR {rate(s.runs, s.legal)}　
-                    {s.target
-                      ? "Target " +
-                        s.target +
-                        " · RRR " +
-                        rate(
-                          Math.max(0, s.target - s.runs),
-                          s.max * 6 - s.legal,
-                        )
-                      : "Extras " + s.extras}{" "}
-                    · {time}
-                  </p>
-                  <b>
-                    {s.result ||
-                      s.bat[s.striker].name +
-                        " * " +
-                        s.bat[s.striker].r +
-                        "　" +
-                        s.bat[s.other].name +
-                        " " +
-                        s.bat[s.other].r}
-                  </b>
-                  {s.freeHit && <p role="status">Free hit next</p>}
-                  <div className="row">
-                    Recent{" "}
-                    {balls.slice(-6).map((x) => (
-                      <strong key={x.seq} data-mark={x.mark}>
-                        {x.mark}
-                      </strong>
-                    ))}
-                  </div>
-                  <a
-                    href={
-                      "https://wa.me/?text=" +
-                      encodeURIComponent(
-                        "Krikbuzz demo " +
-                          s.team +
-                          " " +
-                          s.runs +
-                          "/" +
-                          s.wickets +
-                          " " +
-                          location.origin,
-                      )
-                    }
-                  >
-                    Share via WhatsApp ↗
-                  </a>
-                </section>
+                <MatchHeader
+                  ball={b}
+                  recent={balls.slice(-6)}
+                  lang={lang}
+                  status={status}
+                  go={go}
+                  showFeed={showFeed}
+                  setFeed={setFeed}
+                />
               ) : (
                 <article>Waiting for a delivery…</article>
               )}
-              <div className="tabs">{[1, 2, 3, 6].map(button)}</div>
+              {s && !showFeed && <Figures s={s} />}
+              {showFeed && feed}
               <Store ball={b} status={status} />
-              {feed}
+              <div className="match-extras">
+                <p>
+                  Updated {time} · {status}
+                </p>
+                <div className="row recent">
+                  Recent{" "}
+                  {balls.slice(-6).map((x) => (
+                    <strong key={x.seq} data-mark={x.mark}>
+                      {x.mark}
+                    </strong>
+                  ))}
+                </div>
+                <div className="tabs">
+                  {[3, 6, 7, 11].map((i) => button(i))}
+                </div>
+                <Featured teams={user?.teams} open={open} />
+              </div>
+              {!showFeed && feed}
             </div>
-            <div>
+            <div className="side">
               {predict}
+              <Panels go={go} chat />
               {assistant}
-              {button(5)}
             </div>
           </div>
         )}
@@ -624,6 +683,8 @@ function App() {
         {page === 4 && (
           <>
             {predict}
+            <Panels go={go} chat={false} />
+            {button(5)}
             {history.map((h) => (
               <p key={h._id}>
                 #{h.cycle} · Innings {h.innings} · Over {h.over} · {h.bucket} ·{" "}
@@ -647,7 +708,7 @@ function App() {
           </article>
         )}
         {page === 6 && (
-          <article>
+          <article className="conversation">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -683,7 +744,9 @@ function App() {
             {!pending && !problem && !data.length && <p>No messages yet</p>}
             {data.map((x) => (
               <p key={x._id}>
-                {x.name?.[0]} · {x.name} {clock(x.time)} IST — {x.text}
+                <b>{x.name}</b> <small>{clock(x.time)} IST</small>
+                <br />
+                {x.text}
                 {user?.role === "admin" && (
                   <button
                     onClick={() =>
@@ -1002,6 +1065,23 @@ function App() {
                   });
                 }}
               >
+                <div className="welcome">
+                  <Brand />
+                  <h2>{signup ? "Create your account" : "Welcome back"}</h2>
+                  <p>Follow live scores, predict and chat with fans.</p>
+                  <div className="switch">
+                    {[true, false].map((v) => (
+                      <button
+                        type="button"
+                        key={String(v)}
+                        aria-pressed={signup === v}
+                        onClick={() => join(v)}
+                      >
+                        {v ? "Sign up" : "Sign in"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 {signup && (
                   <input
                     required
@@ -1019,17 +1099,26 @@ function App() {
                 />
                 <input
                   required
-                  type="password"
+                  type={visible ? "text" : "password"}
+                  autoComplete={signup ? "new-password" : "current-password"}
                   minLength={8}
                   name="password"
                   aria-label="Password"
                   placeholder="Password · 8 characters minimum"
                 />
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={visible}
+                    onChange={() => reveal(!visible)}
+                  />{" "}
+                  Show password
+                </label>
                 <button className="green">
                   {signup ? "Sign up" : "Login"}
                 </button>
-                <button type="button" onClick={() => join(!signup)}>
-                  {signup ? "Already registered" : "Create account"}
+                <button type="button" onClick={() => go(0)}>
+                  View scores as guest →
                 </button>
               </form>
             )}
@@ -1044,7 +1133,9 @@ function App() {
           Every Ball. Every Language. Every Fan.
         </footer>
       </main>
-      <div className="bottom">{[0, 4, 6, 8, 12].map(button)}</div>
+      <div className="bottom">
+        {[0, 9, 4, 6, 7].map((i) => button(i, true))}
+      </div>
       {note && <output role="alert">{note}</output>}
     </>
   );

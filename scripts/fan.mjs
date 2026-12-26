@@ -20,10 +20,10 @@ try {
   };
   await p.goto("http://localhost:4200");
   await btn("Sign in");
-  await btn("Create account");
+  await btn("Sign up");
   await p.getByLabel("Name", { exact: true }).fill("Test fan");
   await credentials();
-  await btn("Sign up");
+  await p.locator("form .green").click();
   await p.locator(".big").waitFor();
   await p
     .getByLabel("Question", { exact: true })
@@ -33,14 +33,15 @@ try {
     .getByText(/after [0-9]+\.[0-5] overs/)
     .first()
     .waitFor();
-  await btn("Predictions");
+  await btn("Predict");
   const pick = p.getByRole("button", { name: "6-10", exact: true });
   await pick.waitFor({ timeout: 30000 });
   await pick.click();
+  await btn("Submit prediction");
   await p.getByText("Prediction saved").waitFor();
   await btn("Leaderboard");
   await p.locator("h1").getByText("Leaderboard").waitFor();
-  await btn("Profile");
+  await p.locator(".account").click();
   await p.getByLabel("Favourite teams").fill("India, Australia");
   await btn("Save preferences");
   await p.getByText("Saved", { exact: true }).waitFor();
@@ -49,7 +50,7 @@ try {
   await credentials();
   await btn("Login");
   await p.locator(".big").waitFor();
-  await btn("Profile");
+  await p.locator(".account").click();
   assert.equal(
     await p.getByLabel("Favourite teams").inputValue(),
     "India, Australia",
@@ -61,7 +62,7 @@ try {
   await p.getByLabel("Current password").fill(password);
   await p.getByLabel("I understand this cannot be undone.").check();
   await btn("Delete permanently");
-  await p.getByText("Sign in", { exact: true }).waitFor();
+  await p.locator(".account[aria-label='Sign in']").waitFor();
   console.log("Mobile fan workflow passed");
 } finally {
   await browser.close();
