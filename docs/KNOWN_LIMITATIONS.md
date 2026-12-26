@@ -1,7 +1,7 @@
 # Release limits
 
 - No public production URL or public latency measurement. A self-hosting guide and local Compose stack are provided. No automatic billing or paid quotas enabled.
-- Actual provider scores, Gemini and Ollama are unverified. The local instance intentionally shows a simulated match and sourced history. It rejects chat without moderation. No quota can be inferred from an API key.
+- Live provider scores and Ollama remain unverified. Gemini passed local live probes for moderation, commentary and question intent. The local instance intentionally shows a simulated match and sourced history. Production rejects unreviewed chat. Local development can use a labelled basic text filter after quota exhaustion. No quota can be inferred from an API key.
 - The archive is a fixed local snapshot refreshed by import. Discovery holds a compact projection in memory for five minutes. Broader coverage requires indexing and storage planning. Loaded records are not proof of complete competitions or career statistics.
 - T20, ODI and T10 simulation is simplified. Test and multi-day events are sourced from history. There is no live Test rules simulator or independent rain target calculator. Rankings and schedules use official external links. News shows BBC Sport headlines locally. Public feed use requires a rights review.
 - Navigation and page headings use regional dictionaries. Many other controls, factual summaries and the fallback matcher are English. No dedicated regional chat rooms or review by native speakers.

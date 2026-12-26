@@ -8,6 +8,10 @@ Open Discover for the IPL table, historical results, series, teams, players and 
 
 **Local hackathon build, incomplete for production.** No paid service was purchased. The demo is synthetic. All historical data comes from [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Coverage depends on released files.
 
+## What we learned
+
+[Read the project retrospective](docs/PROJECT_RETROSPECTIVE.md) for the problems we found, how we fixed them and what still needs testing. It covers missed deliveries, sign-in failures, prediction fairness, AI limits, news outages and our next deployment steps.
+
 ## Release documents
 
 - [Architecture](docs/ARCHITECTURE.md), [API](docs/API_DOCUMENTATION.md) and [database](docs/DATABASE_SCHEMA.md)

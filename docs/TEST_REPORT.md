@@ -23,4 +23,10 @@ For Docker recovery and fan tests use only the disposable krikbuzzcheck Compose 
 
 The integration suite verifies signup, duplicate email, role enforcement, malformed JWTs, profile retention, deletion, concurrent prediction attempts, settlement, chat limits and rejection, durable outbox contents through a Redis subscriber and increasing sequences after reconnect. Engine tests include legal-ball counting, free hits, limited-overs ties, recorded multi-innings calculations, interrupted-match rates and archive statistics. AI tests validate sequence association and approved fact choices with injected outputs.
 
-Unverified areas include actual Gemini/Ollama output, licensed cricket snapshots, dedicated slow-client saturation, simultaneous pick and first-ball stress, public networking, real phones, microphone, installation and external checkout. A desktop browser notification does not prove a phone lock screen will display it.
+## Follow-up checks
+
+- The live Gemini probe covered text moderation, a commentary batch and a batting question. Two local Chrome sessions exchanged emoji, stickers and moderated media. Media persisted after reload.
+- Chrome and Edge displayed 25 BBC Sport headlines and passed search and layout checks. A server test simulated an hourly refresh failure and verified that stored headlines survived.
+- The 12 server tests passed after adding duplicate and stale pick checks, settlement verification and news outage coverage.
+
+Unverified areas include continuous AI generation, Ollama output, licensed cricket snapshots, dedicated slow-client saturation, simultaneous pick and first-ball stress, public networking, real phones, microphone, installation and external checkout. A desktop browser notification does not prove a phone lock screen will display it.
