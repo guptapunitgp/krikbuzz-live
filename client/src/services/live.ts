@@ -1,10 +1,19 @@
 import { useState, useEffect } from "react";
 import { get, set } from "idb-keyval";
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export async function api(
   path: string,
   data?: any,
   method = data ? "POST" : "GET",
 ) {
+  const token = localStorage.token;
   const r = await fetch(
     "/api/" + (path.startsWith("/") ? "matches/demo" : "") + path,
     {
@@ -12,13 +21,25 @@ export async function api(
       signal: AbortSignal.timeout(25000),
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + (localStorage.token || ""),
+        Authorization: "Bearer " + (token || ""),
       },
       body: JSON.stringify(data),
     },
   );
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw Error(j?.error || r.statusText);
+  if (!r.ok) {
+    if (
+      token &&
+      token === localStorage.token &&
+      r.status === 401 &&
+      j?.error === "Sign in required"
+    ) {
+      delete localStorage.token;
+      delete localStorage.low;
+      window.dispatchEvent(new Event("session-expired"));
+    }
+    throw new ApiError(r.status, j?.error || r.statusText);
+  }
   return j;
 }
 export function useLive() {

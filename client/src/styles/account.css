@@ -1,0 +1,53 @@
+article:has(.account-form) {
+  max-width: 440px;
+  margin: clamp(12px, 4vh, 44px) auto 96px;
+}
+.account-form h1 {
+  margin: 0 0 14px;
+  font-size: 24px;
+}
+.account-form .switch {
+  margin-bottom: 14px;
+}
+.account-form > label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.account-form > label input:not([type="checkbox"]) {
+  display: block;
+  margin: 4px 0 10px;
+  background: var(--bg);
+  font-size: 16px;
+}
+.account-form > label.reveal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  cursor: pointer;
+}
+.account-form .reveal input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+}
+form.account-form:has(.welcome) > button {
+  margin-top: 8px;
+  min-height: 44px;
+}
+.account-form [role="alert"] {
+  border-inline-start: 3px solid #ef8258;
+  color: var(--fg);
+  padding: 8px 12px;
+  background: var(--bg);
+  font-size: 14px;
+}
+@media (max-width: 820px) {
+  article:has(.account-form) {
+    margin-top: 8px;
+  }
+  .account-form h1 {
+    font-size: 21px;
+  }
+}

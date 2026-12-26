@@ -51,6 +51,12 @@ export default function GoogleButton({
       }
     } catch (e: any) {
       const messages: Record<string, string> = {
+        "auth/configuration-not-found":
+          "Firebase Authentication is not configured for this project. Use email sign-in.",
+        "auth/operation-not-allowed":
+          "Google sign-in is disabled in Firebase. Use email sign-in.",
+        "auth/invalid-api-key":
+          "Firebase configuration is invalid. Use email sign-in.",
         "auth/popup-closed-by-user": "Google sign-in cancelled.",
         "auth/popup-blocked": "Allow pop-ups for this site and try again.",
         "auth/unauthorized-domain":

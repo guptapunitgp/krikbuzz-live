@@ -1,3 +1,4 @@
+import { AccountForm } from "./components/AccountForm";
 import { Videos } from "./components/Videos";
 import { Clapperboard } from "lucide-react";
 import { MatchHeader } from "./components/MatchHeader";
@@ -97,7 +98,6 @@ function App() {
     [note, msg] = useState(""),
     [lang, language] = useState(localStorage.lang || "English"),
     [user, login] = useState<any>(null),
-    [signup, join] = useState(false),
     [question, ask] = useState(""),
     [answer, say] = useState(""),
     [data, put] = useState<any[]>([]),
@@ -131,13 +131,33 @@ function App() {
     }
   }, [note]);
   useEffect(() => {
-    if (localStorage.token)
+    const expire = () => {
+      login(null);
+      stats(undefined);
+      picks([]);
+      msg("Session expired. Sign in again.");
+    };
+    const synchronize = (event: StorageEvent) => {
+      if (event.key === "token" || event.key === null) location.reload();
+    };
+    window.addEventListener("session-expired", expire);
+    window.addEventListener("storage", synchronize);
+    const token = localStorage.token;
+    if (token)
       api("profile")
         .then((u) => {
+          if (token !== localStorage.token) return;
           login(u);
           if (u.language) language(u.language);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (token === localStorage.token)
+            msg("Could not restore your profile. Check your connection.");
+        });
+    return () => {
+      window.removeEventListener("session-expired", expire);
+      window.removeEventListener("storage", synchronize);
+    };
   }, []);
   useEffect(() => {
     put([]);
@@ -265,10 +285,10 @@ function App() {
     ) : remove ? (
       <p>Google verification unavailable.</p>
     ) : null;
+  const signingIn = page === 12 && !user;
   const time = b ? clock(b.time) + " IST" : "";
   const over = s?.overs.length + 1;
-  const [pick, choose] = useState(""),
-    [visible, reveal] = useState(false);
+  const [pick, choose] = useState("");
   const round = [s?.cycle, s?.innings, over].join("/");
   const saved = history.find(
     (h) => h.cycle === s?.cycle && h.innings === s?.innings && h.over === over,
@@ -463,7 +483,9 @@ function App() {
       </aside>
       <main className={page === 0 && !detail ? "match-page" : ""}>
         <header
-          className={searching ? "open-search" : page === 12 ? "settings" : ""}
+          className={
+            searching ? "open-search" : page === 12 && user ? "settings" : ""
+          }
         >
           <b>
             <Brand />
@@ -547,7 +569,7 @@ function App() {
             button(i),
           )}
         </nav>
-        {page !== 13 && (
+        {page !== 13 && !signingIn && (
           <nav className="quick-nav" aria-label="Cricket sections">
             {[0, 9, 14, 13, 8].map((n, i) => (
               <button
@@ -570,7 +592,7 @@ function App() {
             <button onClick={() => browse("Results", "IPL")}>IPL table</button>
           </nav>
         )}
-        <h1>{sections[page]}</h1>
+        {!signingIn && <h1>{sections[page]}</h1>}
         {pending && !data.length && (
           <div role="status" className="skeleton">
             Loading…
@@ -581,7 +603,7 @@ function App() {
             {problem} <button onClick={() => reload(refresh + 1)}>Retry</button>
           </p>
         )}
-        {s && page !== 0 && (
+        {s && page !== 0 && !signingIn && (
           <button
             className="mini"
             onClick={() => {
@@ -1170,7 +1192,7 @@ function App() {
                     )}
                   </form>
                 </details>
-                {admin && (
+                {user.role === "admin" && admin && (
                   <>
                     <Operations
                       data={admin}
@@ -1181,78 +1203,11 @@ function App() {
                 )}
               </>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const body = Object.fromEntries(
-                    new FormData(e.currentTarget),
-                  );
-                  run(async () => {
-                    const r = await api(
-                      "auth/" + (signup ? "signup" : "login"),
-                      body,
-                    );
-                    await complete(r.token);
-                  });
-                }}
-              >
-                <div className="welcome">
-                  <Brand />
-                  <h2>{signup ? "Create your account" : "Welcome back"}</h2>
-                  <p>Follow live scores, predict and chat with fans.</p>
-                  <div className="switch">
-                    {[true, false].map((v) => (
-                      <button
-                        type="button"
-                        key={String(v)}
-                        aria-pressed={signup === v}
-                        onClick={() => join(v)}
-                      >
-                        {v ? "Sign up" : "Sign in"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {google()}
-                {signup && (
-                  <input
-                    required
-                    name="name"
-                    aria-label="Name"
-                    placeholder="Name"
-                  />
-                )}
-                <input
-                  required
-                  type="email"
-                  name="email"
-                  aria-label="Email"
-                  placeholder="Email"
-                />
-                <input
-                  required
-                  type={visible ? "text" : "password"}
-                  autoComplete={signup ? "new-password" : "current-password"}
-                  minLength={8}
-                  name="password"
-                  aria-label="Password"
-                  placeholder="Password · 8 characters minimum"
-                />
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={visible}
-                    onChange={() => reveal(!visible)}
-                  />{" "}
-                  Show password
-                </label>
-                <button className="green">
-                  {signup ? "Sign up" : "Login"}
-                </button>
-                <button type="button" onClick={() => go(0)}>
-                  View scores as guest →
-                </button>
-              </form>
+              <AccountForm
+                complete={complete}
+                google={google()}
+                guest={() => go(0)}
+              />
             )}
           </article>
         )}
