@@ -1,3 +1,4 @@
+import { enabled as newsEnabled } from "../integrations/news";
 import { forecast, upcoming, realPick } from "../cricket/forecast";
 import { makeCall } from "../cricket/calls";
 import { prepareMedia, reviewMedia } from "../integrations/media";
@@ -75,6 +76,21 @@ export function api(count = () => 0, check = moderate) {
     next();
   });
   accounts(app);
+  app.get("/api/news", async (_, res) => {
+    const data = newsEnabled()
+      ? await db("news").findOne({ _id: "bbc-cricket" })
+      : null;
+    res
+      .set("Cache-Control", "no-store")
+      .json({
+        items: data?.items || [],
+        checked: data?.checked || null,
+        delayed:
+          !!data?.failed ||
+          !data?.checked ||
+          Date.now() - data.checked > 3660000,
+      });
+  });
   app.get("/api/services", async (_, res) => {
     const budget = await remaining(),
       gemini = budget > 0,

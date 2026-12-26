@@ -1,0 +1,36 @@
+.cricket-news {
+  max-width: 880px;
+  margin: 16px auto;
+  overflow-wrap: anywhere;
+}
+.cricket-news input {
+  width: 100%;
+  margin: 18px 0 5px;
+}
+.cricket-news [role="status"],
+.cricket-news time {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.cricket-news a {
+  display: block;
+  padding: 18px 0;
+  color: var(--green);
+}
+.cricket-news .news-story {
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--fg);
+}
+.news-story strong {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+.news-story:first-of-type strong {
+  font-size: 1.3rem;
+}
+.news-story:is(:hover, :focus-visible) strong {
+  color: var(--green);
+  text-decoration: underline;
+}

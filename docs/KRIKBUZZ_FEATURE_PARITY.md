@@ -53,7 +53,7 @@ The [six-year audit](ARCHIVE_COVERAGE.md) verified 13,362 matches from the local
 |Official rankings|External link|[ICC rankings](https://www.icc-cricket.com/rankings)|Public destination checked. No licensed syndicated data.|
 |Records|Partial|Player aggregates over selected matches|Records page and most wickets tested. One leader per category, no exhaustive tied records.|
 |Archive and filters|Verified locally|Mongo, source JSON and IndexedDB|Search, event, player, gender, IPL and format paths exercised. Pagination, exact-name following and season combinations need broader testing.|
-|News|External link|[ICC news](https://www.icc-cricket.com/news)|Public destination checked. No permission established for editorial syndication.|
+|News|Hourly searchable headlines in local development|BBC Sport cricket RSS and ICC link|Chrome and Edge, refresh timing and outage retention passed. Public use requires permission.|
 |Statistical AI analysis|Awaiting credentials|Gemini SDK and verified demo facts|On-demand archive highlights use validated fact indexes. Live generation is unverified.|
 |Notifications and favourites|Partial|Mongo profile, subscription and Web Push|Preference persistence tested. Following uses comma-separated exact team names. Edge subscription, delivery with app tab closed and unsubscribe passed. No physical phone verification.|
 |Themes and mobile navigation|Partial|Original React components and CSS|375 and 1280 px widths, touch emulation and dashboard axe scans passed. No physical device or exhaustive theme audit.|

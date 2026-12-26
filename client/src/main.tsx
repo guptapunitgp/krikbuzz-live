@@ -8,7 +8,8 @@ import { FormGuide } from "./components/FormGuide";
 import { MorePicks } from "./components/MorePicks";
 import { AccountForm } from "./components/AccountForm";
 import { Videos } from "./components/Videos";
-import { Clapperboard } from "lucide-react";
+import { News } from "./components/News";
+import { Newspaper, Clapperboard } from "lucide-react";
 import { MatchHeader } from "./components/MatchHeader";
 import { Search, CircleUserRound } from "lucide-react";
 import { labels } from "./i18n/languages";
@@ -60,6 +61,7 @@ const english = [
   "Profile",
   "Discover",
   "Videos",
+  "News",
 ];
 const icons = [
   House,
@@ -77,6 +79,7 @@ const icons = [
   User,
   History,
   Clapperboard,
+  Newspaper,
 ];
 function Brand() {
   return (
@@ -474,13 +477,13 @@ function App() {
           </button>
         </header>
         <nav className={searching ? "all-nav expanded" : "all-nav"}>
-          {[0, 13, 9, 8, 14, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map((i) =>
+          {[0, 13, 9, 15, 8, 14, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map((i) =>
             button(i),
           )}
         </nav>
         {page !== 13 && !signingIn && (
           <nav className="quick-nav" aria-label="Cricket sections">
-            {[0, 9, 14, 13, 8].map((n, i) => (
+            {[0, 9, 15, 14, 13, 8].map((n, i) => (
               <button
                 key={n}
                 aria-current={page === n ? "page" : undefined}
@@ -491,7 +494,14 @@ function App() {
                 }}
               >
                 {lang === "English"
-                  ? ["Live", "Matches", "Videos", "Discover", "Archive"][i]
+                  ? [
+                      "Live",
+                      "Matches",
+                      "News",
+                      "Videos",
+                      "Discover",
+                      "Archive",
+                    ][i]
                   : sections[n]}
               </button>
             ))}
@@ -530,6 +540,7 @@ function App() {
           </article>
         )}
         {page === 14 && <Videos />}
+        {page === 15 && <News />}
         {page === 13 && (
           <div hidden={!!detail}>
             <Explore

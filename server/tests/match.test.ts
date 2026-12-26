@@ -1,3 +1,4 @@
+import { refreshNews } from "../integrations/news";
 import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { vi, expect, test, afterAll } from "vitest";
@@ -130,6 +131,18 @@ test("official routes with isolated replica, real limits and injected moderation
   delete env.OLLAMA_MODEL;
   delete env.CRICKET_KEY;
   await connect();
+  const rss = "<rss><channel><item><title>Test headline</title><link>https://www.bbc.co.uk/sport/cricket/articles/test</link><pubDate>Tue, 07 Apr 2026 15:00:00 GMT</pubDate></item></channel></rss>";
+  const feed = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(rss)).mockRejectedValueOnce(Error("offline"));
+  try {
+    await refreshNews(100);
+    await refreshNews(3600099);
+    expect(feed).toHaveBeenCalledTimes(1);
+    await refreshNews(3600100);
+    expect(feed).toHaveBeenCalledTimes(2);
+    expect(await db("news").findOne({ _id: "bbc-cricket" })).toMatchObject({
+      failed: true, checked: 100, items: [{ title: "Test headline" }]
+    });
+  } finally { feed.mockRestore(); }
   if (env.REDIS_URL && !cache.isReady)
     await new Promise((r) => cache.once("ready", r));
   const app = request(

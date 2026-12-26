@@ -41,6 +41,20 @@ export function labels(language: string, english: string[]) {
             Odia: "ଭିଡିଓ",
           } as Record<string, string>
         )[language] || "Videos",
+        (
+          {
+            Hindi: "समाचार",
+            Tamil: "செய்திகள்",
+            Telugu: "వార్తలు",
+            Kannada: "ಸುದ್ದಿ",
+            Bengali: "খবর",
+            Marathi: "बातम्या",
+            Gujarati: "સમાચાર",
+            Punjabi: "ਖ਼ਬਰਾਂ",
+            Malayalam: "വാർത്തകൾ",
+            Odia: "ଖବର",
+          } as Record<string, string>
+        )[language] || "News",
       ]
     : english;
 }
