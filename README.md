@@ -95,3 +95,9 @@ Copy the web config values projectId, appId and apiKey into FIREBASE_PROJECT_ID,
 Open Profile → Continue with Google. The popup uses memory-only Firebase persistence. The server checks Firebase ID tokens using the [Admin SDK](https://firebase.google.com/docs/auth/admin/verify-id-tokens), verified email, Google provider, recent authentication and single-use exchange. A Firebase project and UID identify each fan. Existing email accounts stay separate and cannot be claimed by matching email. Signing out invalidates Krikbuzz sessions. Deletion requires confirming the same Google identity and removes the app data before requesting Firebase identity removal. Use a dedicated Firebase project because identity deletion affects other apps sharing that project.
 
 The local test suite injects verified claims only in tests. Firefox checked the configured button and email workflow. A real popup, session restoration, logout and Google account removal must still be verified with a dedicated test user in the configured project.
+
+## License
+
+Krikbuzz Live’s original code and documentation are licensed under the [MIT License](LICENSE). Copyright © 2026 Punit Gupta.
+
+Third-party software, media and data retain their respective licenses. [Cricsheet](https://cricsheet.org/downloads/) data is provided under the [ODC Attribution License](https://opendatacommons.org/licenses/by/1-0/).
