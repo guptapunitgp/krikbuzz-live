@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const port = 4110;
-const origin = "http://127.0.0.1:" + port;
+const origin = "http://localhost:" + port;
 if (await listening(port)) {
   const status = await fetch(origin + "/api/health", {
     signal: AbortSignal.timeout(3000),

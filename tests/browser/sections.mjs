@@ -11,7 +11,7 @@ for (const channel of ["chrome", "msedge"]) {
     p.setDefaultTimeout(16000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto(process.env.TEST_ORIGIN || "http://127.0.0.1:4110");
+    await p.goto(process.env.TEST_ORIGIN || "http://localhost:4110");
     await p.locator(".stadium").waitFor();
     const nav = p.locator(".quick-nav");
     const click = (el, name) =>

@@ -5,7 +5,7 @@ for (const channel of ["chrome", "msedge"]) {
   try {
     const p = await browser.newPage({ hasTouch: true, isMobile: true });
     p.setDefaultTimeout(6000);
-    await p.goto(process.env.TEST_ORIGIN || "http://127.0.0.1:4110");
+    await p.goto(process.env.TEST_ORIGIN || "http://localhost:4110");
     await p.locator(".stadium").waitFor();
     const check = async () =>
       assert(

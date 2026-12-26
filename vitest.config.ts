@@ -8,7 +8,7 @@ export default defineConfig({
       REDIS_URL:
         process.env.TEST_REDIS === "1" ? "redis://127.0.0.1:16381" : "",
       JWT_SECRET: randomBytes(48).toString("hex"),
-      ORIGIN: "http://127.0.0.1:4110",
+      ORIGIN: "http://localhost:4110",
       KRIKBUZZ_LOCAL: "",
       GEMINI_API_KEY: "",
       OLLAMA_MODEL: "",

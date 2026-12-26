@@ -97,7 +97,17 @@ export default function GoogleButton({
             ? "Verify with Google and delete permanently"
             : "Continue with Google"}
       </button>
-      {notice && <p role="alert">{notice}</p>}
+      {notice && (
+        <p role="alert">
+          {notice}{" "}
+          {location.origin === "http://127.0.0.1:4110" &&
+            notice.includes("domain") && (
+              <a href="http://localhost:4110/">
+                Open Krikbuzz on localhost for Google sign-in
+              </a>
+            )}
+        </p>
+      )}
     </div>
   );
 }

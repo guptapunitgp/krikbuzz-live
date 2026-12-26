@@ -9,7 +9,7 @@ for (const channel of ["chrome", "msedge"]) {
       isMobile: true,
     });
     p.setDefaultTimeout(8000);
-    await p.goto(process.env.TEST_ORIGIN || "http://127.0.0.1:4110");
+    await p.goto(process.env.TEST_ORIGIN || "http://localhost:4110");
     const dialog = p.locator("dialog");
     for (const [name, url] of Object.entries({
       Swiggy: "www.swiggy.com/",

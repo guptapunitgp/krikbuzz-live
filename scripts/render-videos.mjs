@@ -8,7 +8,7 @@ try {
     ["1415755", "1473511", "1455615"].map(async (id) => {
       const m = await (
         await fetch(
-          (process.env.TEST_ORIGIN || "http://127.0.0.1:4110") +
+          (process.env.TEST_ORIGIN || "http://localhost:4110") +
             "/api/archive/" +
             id +
             ".json",

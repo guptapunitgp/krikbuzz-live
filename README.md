@@ -26,7 +26,7 @@ Set-Location 'D:\@aciojob\krikbuzz-live'
 npm run dev
 ```
 
-Open [the local app](http://127.0.0.1:4110) after the build. Keep this terminal running. Repeating the command detects the existing instance. Use Ctrl+C in the original terminal to stop it. After UI edits run `npm run build` and refresh. Restart after backend edits.
+Open [the local app](http://localhost:4110) after the build. Keep this terminal running. Repeating the command detects the existing instance. Use Ctrl+C in the original terminal to stop it. After UI edits run `npm run build` and refresh. Restart after backend edits.
 
 Development uses the local MongoDB replica on 27191, the database in .local/mongo, a separate session key and optional Redis on 16381. It disables external cricket, AI and push calls. Data and sessions stay separate from a configured remote database. Never remove the database lock while MongoDB is running. The local launcher detects the cached Windows MongoDB 7.0.24 binary or uses MONGOMS_SYSTEM_BINARY.
 

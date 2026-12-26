@@ -90,7 +90,12 @@ export async function hub(server: Server) {
       url.pathname !== "/ws" ||
       url.searchParams.get("matchId") !== "demo" ||
       isNaN(last) ||
-      (req.headers.origin && req.headers.origin !== env.ORIGIN)
+      (req.headers.origin &&
+        req.headers.origin !== env.ORIGIN &&
+        !(
+          env.KRIKBUZZ_LOCAL === "1" &&
+          req.headers.origin === "http://127.0.0.1:4110"
+        ))
     )
       return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {

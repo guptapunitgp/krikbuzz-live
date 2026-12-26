@@ -12,7 +12,7 @@ for (const channel of ["chrome", "msedge"]) {
     });
     const p = await c.newPage();
     p.on("pageerror", console.error);
-    await p.goto(process.env.TEST_ORIGIN || "http://127.0.0.1:4110");
+    await p.goto(process.env.TEST_ORIGIN || "http://localhost:4110");
     await p.waitForSelector("section", { timeout: 5000 });
     for (const width of [375, 1280]) {
       await p.setViewportSize({ width, height: 800 });

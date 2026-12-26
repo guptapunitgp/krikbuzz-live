@@ -4,7 +4,7 @@ No public deployment or verified public URL exists. [Render free services](https
 
 ## Windows development
 
-Run npm ci once on a fresh checkout with Node 24, then npm run dev. Open http://127.0.0.1:4110. For configured mode use npm run build and npm start. The default configured port is 4100. Do not run duplicate servers on occupied ports. Set the two temporary admin variables privately, seed with node --import tsx server/main.ts --seed and remove the variables before normal operation. There is no default password.
+Run npm ci once on a fresh checkout with Node 24, then npm run dev. Open http://localhost:4110. For configured mode use npm run build and npm start. The default configured port is 4100. Do not run duplicate servers on occupied ports. Set the two temporary admin variables privately, seed with node --import tsx server/main.ts --seed and remove the variables before normal operation. There is no default password.
 
 ## Docker Compose
 

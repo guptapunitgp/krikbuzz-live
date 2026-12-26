@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-const origin = "http://127.0.0.1:4110";
+const origin = "http://localhost:4110";
 const status = await (await fetch(origin + "/api/health")).json();
 assert(status.local && status.app === "krikbuzz", "Run only on local Krikbuzz");
 const browser = await chromium.launch({ channel: "chrome" });
