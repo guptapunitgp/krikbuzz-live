@@ -2,7 +2,7 @@
 
 Every Ball. Every Language. Every Fan.
 
-[Feature inventory and comparison](CRICBUZZ_FEATURE_PARITY.md) · [Latest hackathon checks](HACKATHON_COMPLIANCE.md)
+[Feature inventory and comparison](KRIKBUZZ_FEATURE_PARITY.md) · [Latest hackathon checks](HACKATHON_COMPLIANCE.md)
 
 Open Discover for the IPL table, historical results, series, teams, players and filtered records. Save comma-separated full team names in Profile to personalize the featured feed.
 

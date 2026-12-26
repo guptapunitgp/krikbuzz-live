@@ -2,7 +2,7 @@
 
 ## Reference inspection and scope
 
-Reviewed the public [Cricbuzz home](https://www.cricbuzz.com/), [mobile page](https://www.cricbuzz.com/mobileapps) and [Android listing](https://play.google.com/store/apps/details?id=com.cricbuzz.android). The website combines featured fixtures and match-state filters with schedules, archives, editorial, series, teams and rankings. The mobile offering emphasizes local languages, match updates, commentary, notifications and statistics. This inventory describes accessible public functionality. No private app, subscription or installed native client was inspected. Broadcast footage, copied articles and third-party visual assets are excluded.
+For Krikbuzz Live, we reviewed the reference platform’s public [homepage](https://www.cricbuzz.com/), [mobile page](https://www.cricbuzz.com/mobileapps) and [Android listing](https://play.google.com/store/apps/details?id=com.cricbuzz.android). The website combines featured fixtures and match-state filters with schedules, archives, editorial, series, teams and rankings. The mobile offering emphasizes local languages, match updates, commentary, notifications and statistics. This inventory describes accessible public functionality. No private app, subscription or installed native client was inspected. Broadcast footage, copied articles and third-party visual assets are excluded.
 
 ## Navigation and page hierarchy
 
