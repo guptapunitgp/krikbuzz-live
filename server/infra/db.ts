@@ -7,6 +7,7 @@ export const log = pino(),
   env = process.env;
 export const db = (name: string) =>
   mongoose.connection.db!.collection<any>(name);
+if (!env.ORIGIN && env.RENDER_EXTERNAL_URL) env.ORIGIN = new URL(env.RENDER_EXTERNAL_URL).origin;
 // An API key alone does not establish free-tier eligibility.
 if (env.GEMINI_BILLING_DISABLED !== "true") delete env.GEMINI_API_KEY;
 export const cache = createClient({
