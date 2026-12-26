@@ -2,7 +2,7 @@
 
 ## Reference inspection and scope
 
-Reviewed the public [Cricbuzz home](https://www.cricbuzz.com/), [mobile page](https://www.cricbuzz.com/mobileapps) and [Android listing](https://play.google.com/store/apps/details?id=com.cricbuzz.android). The website combines featured fixtures and match-state filters with schedules, archives, editorial, series, teams and rankings. The mobile offering emphasizes local languages, match updates, commentary, notifications and statistics. This inventory describes accessible public functionality. No private app, subscription or installed native client was inspected. Video, copied articles and third-party visual assets are excluded.
+Reviewed the public [Cricbuzz home](https://www.cricbuzz.com/), [mobile page](https://www.cricbuzz.com/mobileapps) and [Android listing](https://play.google.com/store/apps/details?id=com.cricbuzz.android). The website combines featured fixtures and match-state filters with schedules, archives, editorial, series, teams and rankings. The mobile offering emphasizes local languages, match updates, commentary, notifications and statistics. This inventory describes accessible public functionality. No private app, subscription or installed native client was inspected. Broadcast footage, copied articles and third-party visual assets are excluded.
 
 ## Navigation and page hierarchy
 
@@ -44,7 +44,8 @@ The [six-year audit](ARCHIVE_COVERAGE.md) verified 13,362 matches from the local
 |Squads and playing XI|Partial|Recorded participants|Eleven participants labeled XI. Substitutions may expand lists. No wider squad inferred.|
 |Partnerships and wickets|Partial|Wicket and delivery records|Stand totals and dismissal list. Retirements and replacements need additional review.|
 |Over summaries and comparisons|Partial|Recorded overs and innings|Browser detail checked. Meters and progression graph derive from runs and legal balls. No tracking data.|
-|Delivery highlights|Partial|Scoring events, wickets and milestones|Highlight switch tested. No video or fabricated shot data.|
+|Delivery highlights|Partial|Scoring events, wickets and milestones|Highlight switch tested. No fabricated shot data.|
+|Videos|Partial|Three original Cricsheet score animations and external ICC, IPL and BCCI links|Chrome and Edge decoded all clips. Publisher playback and permissions vary. No broadcast content hosted.|
 |Schedules|External link|[ICC fixtures](https://www.icc-cricket.com/fixtures-results)|Public page checked. No independent full fixture feed.|
 |Series|Partial|Event, season, gender and format|Series selection and results passed. Older missing event names fall back to format.|
 |Team profiles|Partial|Imported matches and outcomes|IPL team click and percentage checked. No official team biographies.|

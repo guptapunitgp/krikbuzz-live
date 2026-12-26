@@ -1,3 +1,5 @@
+import { Videos } from "./Videos";
+import { Clapperboard } from "lucide-react";
 import { MatchHeader } from "./MatchHeader";
 import { Search, CircleUserRound } from "lucide-react";
 import { labels } from "./languages";
@@ -48,6 +50,7 @@ const english = [
   "Alerts",
   "Profile",
   "Discover",
+  "Videos",
 ];
 const icons = [
   House,
@@ -64,6 +67,7 @@ const icons = [
   Bell,
   User,
   History,
+  Clapperboard,
 ];
 function Brand() {
   return (
@@ -518,11 +522,13 @@ function App() {
           </button>
         </header>
         <nav className={searching ? "all-nav expanded" : "all-nav"}>
-          {[0, 13, 9, 8, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map((i) => button(i))}
+          {[0, 13, 9, 8, 14, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map((i) =>
+            button(i),
+          )}
         </nav>
         {page !== 13 && (
           <nav className="quick-nav" aria-label="Cricket sections">
-            {[0, 9, 13, 8].map((n, i) => (
+            {[0, 9, 14, 13, 8].map((n, i) => (
               <button
                 key={n}
                 aria-current={page === n ? "page" : undefined}
@@ -533,7 +539,7 @@ function App() {
                 }}
               >
                 {lang === "English"
-                  ? ["Live", "Matches", "Discover", "Archive"][i]
+                  ? ["Live", "Matches", "Videos", "Discover", "Archive"][i]
                   : sections[n]}
               </button>
             ))}
@@ -571,6 +577,7 @@ function App() {
             <Historical key={detail.file} m={detail} Replay={Replay} />
           </article>
         )}
+        {page === 14 && <Videos />}
         {page === 13 && (
           <div hidden={!!detail}>
             <Explore

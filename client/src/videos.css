@@ -1,0 +1,59 @@
+.cinema {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr);
+  gap: 18px;
+  margin-top: 12px;
+}
+.cinema article {
+  padding: 14px;
+}
+.cinema video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #000;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  object-fit: contain;
+}
+.cinema h2 {
+  margin: 6px 0 12px;
+}
+.cinema button,
+.channel {
+  display: flex;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 16px 12px;
+  gap: 12px;
+  margin-bottom: 10px;
+  align-items: center;
+}
+.cinema svg {
+  flex: none;
+}
+.cinema button small {
+  display: block;
+  font-weight: 500;
+  color: inherit;
+  letter-spacing: 0;
+  margin-top: 4px;
+}
+.channel {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-decoration: none;
+}
+.channel:hover {
+  border-color: var(--green);
+}
+.channel svg {
+  margin-left: auto;
+}
+@media (max-width: 920px) {
+  .cinema {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+}

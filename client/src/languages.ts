@@ -24,6 +24,23 @@ const navigation: Record<string, string> = {
 };
 export function labels(language: string, english: string[]) {
   return languages.some((x) => x === language) && navigation[language]
-    ? navigation[language].split("|")
+    ? [
+        ...navigation[language].split("|"),
+        (
+          {
+            Hindi: "वीडियो",
+            Hinglish: "Videos",
+            Tamil: "காணொளிகள்",
+            Telugu: "వీడియోలు",
+            Kannada: "ವೀಡಿಯೊಗಳು",
+            Bengali: "ভিডিও",
+            Marathi: "व्हिडिओ",
+            Gujarati: "વિડિઓ",
+            Punjabi: "ਵੀਡੀਓ",
+            Malayalam: "വീഡിയോകൾ",
+            Odia: "ଭିଡିଓ",
+          } as Record<string, string>
+        )[language] || "Videos",
+      ]
     : english;
 }
