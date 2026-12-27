@@ -10,7 +10,7 @@ Checked 27 December 2026 IST. [Vercel frontend](https://krikbuzz-live-nine-beta.
 - After restoring rain-adjusted targets, all ten IPL 2026 NRR values were present. The public browser suite passed team and player searches, women’s matches, Tests, series, records, archive and offline reload in Chrome and Edge. The homepage accessibility scan reported no violations at 375 and 1280 pixels in either browser.
 - VAPID configuration is enabled. The public key stayed stable across a deployment. The initial incognito profile denied registration. A disposable persistent Chrome profile registered with FCM and received a real demo score notification after the app tab closed. The test unsubscribed and deleted its temporary account. Physical lock-screen display and fully exited browsers remain unverified.
 - Two signed-in local browser sessions exchanged Gemini-reviewed text, emoji, a WebP photo, a two-frame GIF and preset stickers in both directions. The receiver decoded both media files. No public test messages were posted.
-- The configured CricketData credential returned an invalid-key response. Matches links to the ICC and shows separate dated archive results. The active match is still the simulator.
+- The replacement CricketData credential returned 25 matches. Chrome and Edge verified the public Matches tab against the provider snapshot, including 16 in progress, nine recent and zero upcoming. The backend checks at most every 15 minutes. The ball-by-ball simulator remains separate. No real fixture pick settlement was tested.
 
 ## Initial public checks before fixes
 

@@ -572,3 +572,46 @@ body:not(.light) {
     font-size: 12px;
   }
 }
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.provider-match {
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 14px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.provider-match small {
+  color: var(--muted);
+}
+.provider-match strong,
+.provider-match p {
+  color: var(--green);
+}
+.provider-match h3 {
+  font-size: 1rem;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+.provider-match > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding: 9px 0;
+  font-size: 0.9rem;
+}
+.provider-match b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.provider-match p {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}

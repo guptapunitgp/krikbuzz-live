@@ -887,7 +887,10 @@ function App() {
                 </a>
               </div>
             </div>
-            <p>
+            <p role="status">
+              {data[0]?.time
+                ? "CricketData · Updated at most every 15 minutes · "
+                : ""}
               {data[0]?.status || "Waiting for real-world coverage"}{" "}
               {data[0]?.time &&
                 new Date(data[0].time).toLocaleString("en-IN", {
@@ -917,19 +920,32 @@ function App() {
               !data[0].matches.some(
                 (m: any) => phase === "All" || phase === m.phase,
               ) && <p>No provider matches for this filter.</p>}
-            {data[0]?.matches
-              ?.filter((m: any) => phase === "All" || phase === m.phase)
-              .map((m: any) => (
-                <p key={m.name}>
-                  {m.phase} · {m.date} · {m.name} · {m.status}{" "}
-                  {m.score?.map((x: any, i: number) => (
-                    <span key={i}>
-                      {" "}
-                      {x.inning} {x.r}/{x.w} ({x.o}){" "}
-                    </span>
-                  ))}
-                </p>
-              ))}
+            <div className="provider-grid">
+              {data[0]?.matches
+                ?.filter((m: any) => phase === "All" || phase === m.phase)
+                .sort(
+                  (a: any, b: any) =>
+                    Number(b.phase === "In progress") -
+                    Number(a.phase === "In progress"),
+                )
+                .map((m: any) => (
+                  <section className="provider-match" key={m.id || m.name}>
+                    <small>
+                      <strong>{m.phase}</strong> · {m.date}
+                    </small>
+                    <h3>{m.name}</h3>
+                    {m.score?.map((x: any, i: number) => (
+                      <div key={i}>
+                        <span>{x.inning}</span>
+                        <b>
+                          {x.r}/{x.w} ({x.o} ov)
+                        </b>
+                      </div>
+                    ))}
+                    <p>{m.status}</p>
+                  </section>
+                ))}
+            </div>
             {["Indian Premier League", "international", "club"].map((x) => (
               <button
                 key={x}
