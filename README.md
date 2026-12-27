@@ -1,5 +1,34 @@
 # Krikbuzz Live
 
+[Open Krikbuzz Live](https://krikbuzz-live-nine-beta.vercel.app) · [Backend health](https://krikbuzz-live-api-8e96.onrender.com/api/health) · [Architecture and contracts](ARCHITECTURE.md)
+
+## Reviewer quick start
+
+Open the live link in a private window. No login is needed to view scores. Select **Matches** for real provider snapshots or **Match centre** for the simulated game. The free backend can take time to wake up.
+
+| Feature | Verification and limits |
+|---|---|
+| Public access | Fresh Chrome incognito session returned HTTP 200, opened the guest match centre and displayed 25 provider cards. Counts change with coverage. |
+| Real scores | CricketData snapshots refresh at most every 15 minutes while the service is running. The simulator supplies the continuous ball stream. |
+| Accounts | Email signup, session recovery and deletion passed. The owner confirmed Google sign-in. Firebase domain and Google redirect verified separately. |
+| Predictions, Ask and chat | Private demo picks and stored-score answers passed on the public API. Two-account media chat passed locally. AI review depends on quota. |
+| Archive, IPL and news | Public browser checks covered the six-year archive, IPL tables and GDELT-indexed links. Historical coverage depends on source files. |
+| Offline and alerts | Cached score reload and Chrome push with the app tab closed passed. Physical lock-screen behavior remains unverified. |
+| Store and recaps | Archive videos play. Orders continue on official merchant sites. |
+
+## Test logins
+
+- **Guest** — open the app without credentials.
+- **Local fan** — after starting the development server, run `node scripts/test-login.mjs` in a second terminal. It creates a new local account and prints its email and one-time-generated password. Sign in at [localhost:4110](http://localhost:4110). Run it again for a second fan. Delete test accounts from Profile.
+- **Hosted fan** — use Sign up with your own email or Continue with Google. Local accounts are stored separately.
+- **Administrator** — use the isolated [workflow test](tests/browser/workflows.mjs) or the private seed procedure below. No shared privileged credentials are published.
+
+## Submission checks
+
+GitHub recorded repository creation on **26 December 2026 at 21:49:18 UTC**. The earliest local commit predates the GitHub repository. Compare the GitHub timestamp with the organizer’s official brief unlock time before claiming eligibility. The supplied brief identifies REST and WebSocket contracts. See the [exact paths and existing function names](ARCHITECTURE.md#contracts).
+
+Gitleaks scanned the reachable Git history with redaction enabled. No leaks were detected. Recheck before publishing new commits with `gitleaks git . --log-opts="--all" --redact=100`. Never commit a populated .env file.
+
 ## Problem statement
 
 A cricket fan on a train loses signal during a chase. Two overs later, the score has changed, a new batter is on strike and the required run rate has climbed. The fan wants to know **what changed, why it matters and whether there is still time to make a prediction**. Finding those answers can mean scrolling through commentary, checking a scorecard and piecing together messages from friends.
@@ -27,7 +56,7 @@ Open Discover for IPL tables, historical results, series, teams, players and fil
 
 ## Release documents
 
-- [Architecture](docs/ARCHITECTURE.md), [API](docs/API_DOCUMENTATION.md) and [database](docs/DATABASE_SCHEMA.md)
+- [Architecture](ARCHITECTURE.md), [API](docs/API_DOCUMENTATION.md) and [database](docs/DATABASE_SCHEMA.md)
 - [Deployment](docs/DEPLOYMENT_GUIDE.md), [security and privacy](docs/SECURITY.md) and [known limits](docs/KNOWN_LIMITATIONS.md)
 - [External integrations](docs/EXTERNAL_INTEGRATIONS.md) and [AI grounding](docs/AI_GROUNDING.md)
 - [Tests](docs/TEST_REPORT.md), [performance](docs/PERFORMANCE_REPORT.md) and [walkthrough](docs/DEMO_WALKTHROUGH.md)
@@ -36,12 +65,18 @@ Global search covers archive matches, players, teams and series. Navigation labe
 
 ## Start
 
-Open the project folder containing package.json in VS Code. Use Node 24 and run `npm ci` once on a fresh checkout. In PowerShell run
+Install Node.js 24, npm and Git. In a terminal run
 
-```powershell
-Set-Location 'D:\@aciojob\krikbuzz-live'
+```sh
+git clone https://github.com/guptapunitgp/krikbuzz-live.git
+cd krikbuzz-live
+npm ci
 npm run dev
 ```
+
+The first run can download a MongoDB binary. No external key is required for the simulator. For configured mode, copy [`.env.example`](.env.example) to `.env` only if it does not already exist. In PowerShell use `if (!(Test-Path .env)) { Copy-Item .env.example .env }`. Replace blank secrets privately. The default local launcher creates its own settings on first run.
+
+For verification, run `npm run build` and `npm test`. See the [test report](docs/TEST_REPORT.md) for browser and recovery checks.
 
 Open [the local app](http://localhost:4110) after the build. Keep this terminal running. Repeating the command detects the existing instance. Use Ctrl+C in the original terminal to stop it. After UI edits run `npm run build` and refresh. Restart after backend edits.
 

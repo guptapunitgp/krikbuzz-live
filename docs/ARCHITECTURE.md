@@ -1,6 +1,6 @@
 # System design
 
-Krikbuzz Live serves static Vite output and a same-origin Express API from each API node. The React client persists snapshots in IndexedDB. A native WebSocket supplies demo events. Public viewing does not require a session. Only the synthetic match uses ID demo.
+The [deployment diagram](../ARCHITECTURE.md) shows the Vercel frontend and Render backend. Local development serves static Vite output and a same-origin Express API. The React client persists snapshots in IndexedDB. A native WebSocket supplies demo events. Public viewing does not require a session. Only the synthetic match uses ID demo.
 
 ## Components
 

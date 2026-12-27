@@ -1,6 +1,6 @@
 # REST and socket contracts
 
-Use the same origin as the frontend. JSON bodies are limited to 12 KiB. Protected calls use Authorization: Bearer TOKEN. Match paths below use M = /api/matches/demo. No other live delivery room is currently configured.
+Use https://krikbuzz-live-api-8e96.onrender.com in production or http://localhost:4110 in development. JSON bodies are limited to 12 KiB. Protected calls use Authorization: Bearer TOKEN. Match paths below use M = /api/matches/demo. No other live delivery room is currently configured.
 
 |Method and path|Access and request|Result|
 |---|---|---|
