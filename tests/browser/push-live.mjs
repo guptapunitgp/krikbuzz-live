@@ -27,15 +27,6 @@ async function request(path, body, method = "POST") {
 try {
   await b.grantPermissions(["notifications"], { origin });
   const p = await b.newPage();
-  await p.goto(origin);
-  const { key } = await (await fetch(api + "vapid")).json();
-  const sub = await p.evaluate(async (key) => {
-    const m = (await navigator.serviceWorker.ready).pushManager;
-    return (
-      await m.subscribe({ userVisibleOnly: true, applicationServerKey: key })
-    ).toJSON();
-  }, key);
-  console.log("Registered", new URL(sub.endpoint).hostname);
   token = (
     await request("auth/signup", {
       name: "Push verification",
@@ -43,10 +34,24 @@ try {
       password,
     })
   ).token;
+  await p.addInitScript((t) => (localStorage.token = t), token);
+  await p.goto(origin);
+  await p.locator(".account[aria-label='Push verification']").waitFor();
+  await p.locator("header [aria-label='Alerts']").click();
+  await p.getByLabel("Notification mode").selectOption("All");
+  await p.getByRole("button", { name: "Save for demo" }).click();
+  await p
+    .getByText("Demo match alerts saved for this device")
+    .waitFor({ timeout: 120000 });
+  const sub = await p.evaluate(async () =>
+    (
+      await (await navigator.serviceWorker.ready).pushManager.getSubscription()
+    ).toJSON(),
+  );
   const worker = b.serviceWorkers().find((x) => x.url().startsWith(origin));
   assert(worker);
   await p.close();
-  await request("push", { ...sub, team: "Both", mode: "All" });
+
   console.log("Subscribed with app tab closed");
   let received = false;
   for (let i = 0; i < 18 && !received; i++) {

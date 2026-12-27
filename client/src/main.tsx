@@ -91,6 +91,7 @@ function Brand() {
 }
 const GoogleButton = React.lazy(() => import("./components/GoogleButton"));
 function App() {
+  const [savingAlerts, saveBusy] = useState(false);
   const [pending, loading] = useState(false);
   const [services, service] = useState<any>({}),
     [problem, issue] = useState("");
@@ -961,8 +962,10 @@ function App() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const f = e.currentTarget;
-                run(async () => {
-                  if (!user) return go(12);
+                if (savingAlerts) return;
+                if (!user) return go(12);
+                saveBusy(true);
+                void run(async () => {
                   if (f.mode.value !== "Off") {
                     if (
                       !("Notification" in window) ||
@@ -1033,19 +1036,35 @@ function App() {
                       ? "Alerts turned off for this device"
                       : "Demo match alerts saved for this device",
                   );
-                });
+                }).finally(() => saveBusy(false));
               }}
             >
-              <select name="team" aria-label="Match preference">
+              <select
+                disabled={savingAlerts}
+                name="team"
+                aria-label="Match preference"
+              >
                 <option value="Both">Demo match</option>
                 <option value="Favourites">Favourite teams only</option>
               </select>
-              <select name="mode" aria-label="Notification mode">
+              <select
+                disabled={savingAlerts}
+                name="mode"
+                aria-label="Notification mode"
+              >
                 {[...modes, "Off"].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>
-              <button disabled={!services.push}>Save for demo</button>
+              <button disabled={!services.push || savingAlerts}>
+                {savingAlerts ? "Saving alerts…" : "Save for demo"}
+              </button>
+              {savingAlerts && (
+                <p role="status">
+                  Waiting for your browser’s notification service. Keep this tab
+                  open until it confirms.
+                </p>
+              )}
             </form>
           </article>
         )}
