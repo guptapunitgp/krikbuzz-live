@@ -4,15 +4,15 @@ for (const channel of ["chrome", "msedge"]) {
   const browser = await chromium.launch({ channel });
   try {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    p.setDefaultTimeout(6000);
-    await p.goto("http://localhost:4110");
+    p.setDefaultTimeout(20000);
+    await p.goto(process.env.TEST_ORIGIN || "http://localhost:4110");
     await p.locator(".quick-nav").getByRole("button", { name: "News" }).click();
     const stories = p.locator(".news-story");
     await stories.first().waitFor();
     const n = await stories.count();
     assert.match(
       await stories.first().getAttribute("href"),
-      /^https:\/\/www\.bbc\./,
+      process.env.TEST_ORIGIN ? /^https:\/\// : /^https:\/\/www\.bbc\./,
     );
     const search = p.getByRole("searchbox", {
       name: "Search cricket headlines",

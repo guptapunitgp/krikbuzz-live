@@ -534,14 +534,14 @@ function App() {
             Demo · {s.team} {s.runs}/{s.wickets} ({overs(s.legal)}) · {time}
           </button>
         )}
-        {[0, 13].includes(page) && detail && (
+        {[0, 13, 15].includes(page) && detail && (
           <article>
             <button onClick={() => detailSet(null)}>← Back</button>
             <Historical key={detail.file} m={detail} Replay={Replay} />
           </article>
         )}
         {page === 14 && <Videos />}
-        {page === 15 && <News />}
+        {page === 15 && !detail && <News open={open} />}
         {page === 13 && (
           <div hidden={!!detail}>
             <Explore
@@ -940,6 +940,20 @@ function App() {
                 const f = e.currentTarget;
                 run(async () => {
                   if (!user) return go(12);
+                  if (f.mode.value !== "Off") {
+                    if (
+                      !("Notification" in window) ||
+                      !("PushManager" in window) ||
+                      !("serviceWorker" in navigator)
+                    )
+                      throw Error(
+                        "This browser does not support push notifications.",
+                      );
+                    if ((await Notification.requestPermission()) !== "granted")
+                      throw Error(
+                        "Allow notifications in your browser settings to enable match alerts.",
+                      );
+                  }
                   const { key } = await api("vapid");
                   if (!key || !("PushManager" in window))
                     throw Error(
@@ -956,10 +970,16 @@ function App() {
                   } else {
                     const p =
                       sub ||
-                      (await manager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: key,
-                      }));
+                      (await manager
+                        .subscribe({
+                          userVisibleOnly: true,
+                          applicationServerKey: key,
+                        })
+                        .catch(() => {
+                          throw Error(
+                            "Push registration failed. Check browser and device notification settings, then try again.",
+                          );
+                        }));
                     await api("push", {
                       ...p.toJSON(),
                       mode: f.mode.value,

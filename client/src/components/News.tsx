@@ -1,3 +1,4 @@
+import { api } from "../services/live";
 import { apiOrigin } from "../services/origin";
 import { useEffect, useState } from "react";
 import "../styles/news.css";
@@ -15,7 +16,19 @@ const date = (n: number) =>
     hour: "numeric",
     minute: "2-digit",
   }) + " IST";
-export function News() {
+export function News({ open }: { open: (match: { file: string }) => void }) {
+  const [results, storeResults] = useState<any[]>([]);
+  useEffect(() => {
+    let current = true;
+    api("archive")
+      .then((rows) => {
+        if (current && Array.isArray(rows)) storeResults(rows.slice(0, 6));
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, []);
   const [feed, set] = useState<Feed>(),
     [error, fail] = useState(false),
     [query, search] = useState("");
@@ -106,8 +119,36 @@ export function News() {
         target="_blank"
         rel="noopener noreferrer"
       >
-        More news from the ICC ↗
+        ICC news ↗
       </a>
+      <a
+        href="https://www.bbc.com/sport/cricket"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        BBC Sport cricket ↗
+      </a>
+      {!!results.length && (
+        <section aria-label="Archived results">
+          <h2>From the match archive</h2>
+          <p>
+            Recorded results from{" "}
+            <a style={{ display: "inline" }} href="https://cricsheet.org/">
+              Cricsheet
+            </a>{" "}
+            · Open a scorecard for the innings breakdown.
+          </p>
+          {results.map((m) => (
+            <button key={m.file} className="list" onClick={() => open(m)}>
+              <small>
+                {m.date} · {m.series}
+              </small>
+              <b>{m.teams.join(" vs ")}</b>
+              <span>{m.result}</span>
+            </button>
+          ))}
+        </section>
+      )}
     </article>
   );
 }

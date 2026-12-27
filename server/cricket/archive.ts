@@ -57,6 +57,9 @@ export function* archiveRows(path: string, compact = false) {
       search,
       ...(compact
         ? {
+            ...(innings[1]?.target && info.outcome.method
+              ? { innings: [{}, { target: innings[1].target }] }
+              : {}),
             packed: deflateSync(JSON.stringify({ info, innings }), {
               level: 6,
             }),
