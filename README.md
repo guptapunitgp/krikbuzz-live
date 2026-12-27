@@ -56,6 +56,7 @@ Open Discover for IPL tables, historical results, series, teams, players and fil
 
 ## Release documents
 
+- [AI Usage Log](AI_USAGE_LOG.md)
 - [Architecture](ARCHITECTURE.md), [API](docs/API_DOCUMENTATION.md) and [database](docs/DATABASE_SCHEMA.md)
 - [Deployment](docs/DEPLOYMENT_GUIDE.md), [security and privacy](docs/SECURITY.md) and [known limits](docs/KNOWN_LIMITATIONS.md)
 - [External integrations](docs/EXTERNAL_INTEGRATIONS.md) and [AI grounding](docs/AI_GROUNDING.md)
@@ -130,6 +131,39 @@ Copy the web config values projectId, appId and apiKey into FIREBASE_PROJECT_ID,
 Open Profile → Continue with Google. The popup uses memory-only Firebase persistence. The server checks Firebase ID tokens using the [Admin SDK](https://firebase.google.com/docs/auth/admin/verify-id-tokens), verified email, Google provider, recent authentication and single-use exchange. A Firebase project and UID identify each fan. Existing email accounts stay separate and cannot be claimed by matching email. Signing out invalidates Krikbuzz sessions. Deletion requires confirming the same Google identity and removes the app data before requesting Firebase identity removal. Use a dedicated Firebase project because identity deletion affects other apps sharing that project.
 
 The local test suite injects verified claims only in tests. Firefox checked the configured button and email workflow. A real popup, session restoration, logout and Google account removal must still be verified with a dedicated test user in the configured project.
+
+## AI Usage Log
+
+### 1. Development assistance
+
+The developer set product requirements, supplied design references, reported bugs and made decisions about hosting, provider access and spending. AI assistance included technical research, implementation, debugging, testing, documentation, deployment checks and Git operations.
+
+### 2. Engineering responsibilities
+
+The project covers React and PWA functionality, Express APIs, WebSockets, MongoDB persistence, authentication, match simulation, predictions, cricket data imports, offline recovery, fan chat, notifications and Gemini integration. The developer is responsible for reviewing changes and deciding what to release. This log does not assign percentages of authorship or certify individual review of every change.
+
+### 3. AI features in Krikbuzz Live
+
+| Workflow | Model role |
+| --- | --- |
+| Match questions | Identify supported intents and select answers from recorded innings facts. |
+| Commentary and translation | Select descriptions and multilingual labels for recorded events. |
+| Fan chat | Review text and uploaded media before publication. |
+| Highlights and historical reports | Select relevant facts from match statistics supplied by the server. |
+
+### 4. Usage monitoring
+
+When Gemini is configured, the backend atomically increments a shared MongoDB `usage` counter for the UTC date before checking `AI_DAILY_LIMIT` (default 15). Attempts above the limit still increment the counter without sending a Gemini request. The count therefore cannot be used to calculate successful calls or costs.
+
+The counter stores no individual prompts, user attribution, token totals or success and failure records. Optional Ollama calls have no separate entry in this Gemini counter. With Gemini alone, background commentary pauses at 60% of the daily limit, rounded up.
+
+### 5. Reliability and grounding
+
+The server supplies match facts and validates model selections. Unsupported questions receive a controlled response. Production chat requires moderation approval. Local development can use a labelled basic text filter when configured for fallback. Media still requires model review.
+
+### 6. Transparency and responsibility
+
+Development assistance and in-app model calls are separate. The daily counter measures only application activity. It cannot establish who wrote code or how much development work involved AI.
 
 ## License
 
