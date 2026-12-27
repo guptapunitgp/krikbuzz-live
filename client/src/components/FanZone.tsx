@@ -79,7 +79,11 @@ export function ChatRoom({
       latest();
       refresh();
     } catch (e) {
-      fail(failure(e));
+      fail(
+        file && e instanceof ApiError && e.status === 503
+          ? "The photo or GIF could not be reviewed. It was not posted. Try again later."
+          : failure(e),
+      );
     } finally {
       setBusy(false);
       input.current?.focus();
@@ -98,6 +102,9 @@ export function ChatRoom({
             : "Chat is read-only while moderation is unavailable."}{" "}
         Public messages are stored. Keep personal details private.
       </p>
+      {busy && file && (
+        <p role="status">Checking your upload before posting…</p>
+      )}
       <div
         className="stream"
         ref={list}

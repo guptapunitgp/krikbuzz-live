@@ -19,7 +19,7 @@ export async function api(
     apiOrigin + "/api/" + (path.startsWith("/") ? "matches/demo" : "") + path,
     {
       method,
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(data instanceof File ? 40000 : 25000),
       headers: {
         "Content-Type": data instanceof File ? data.type : "application/json",
         Authorization: "Bearer " + (token || ""),

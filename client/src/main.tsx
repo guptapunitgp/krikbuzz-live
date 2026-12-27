@@ -8,7 +8,7 @@ import { FormGuide } from "./components/FormGuide";
 import { MorePicks } from "./components/MorePicks";
 import { AccountForm } from "./components/AccountForm";
 import { Videos } from "./components/Videos";
-import { News } from "./components/News";
+import { News, RecordedResults } from "./components/News";
 import { Newspaper, Clapperboard } from "lucide-react";
 import { MatchHeader } from "./components/MatchHeader";
 import { Search, CircleUserRound } from "lucide-react";
@@ -534,7 +534,7 @@ function App() {
             Demo · {s.team} {s.runs}/{s.wickets} ({overs(s.legal)}) · {time}
           </button>
         )}
-        {[0, 13, 15].includes(page) && detail && (
+        {[0, 9, 13, 15].includes(page) && detail && (
           <article>
             <button onClick={() => detailSet(null)}>← Back</button>
             <Historical key={detail.file} m={detail} Replay={Replay} />
@@ -842,7 +842,7 @@ function App() {
             )}
           </article>
         )}
-        {page === 9 && (
+        {page === 9 && !detail && (
           <article>
             <div className="tabs subnav" role="group" aria-label="Match status">
               {["All", "In progress", "Upcoming", "Recent"].map((t) => (
@@ -893,7 +893,26 @@ function App() {
                   timeZone: "Asia/Kolkata",
                 }) + " IST"}
             </p>
-            {data[0]?.matches &&
+            {!data[0]?.matches?.length &&
+              (phase === "All" || phase === "Recent") && (
+                <RecordedResults open={open} />
+              )}
+            {!data[0]?.matches?.length &&
+              (phase === "In progress" || phase === "Upcoming") && (
+                <p>
+                  We can’t verify{" "}
+                  {phase === "Upcoming" ? "upcoming fixtures" : "live scores"}{" "}
+                  right now.{" "}
+                  <a
+                    href="https://www.icc-cricket.com/fixtures-results"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Check ICC fixtures and results ↗
+                  </a>
+                </p>
+              )}
+            {data[0]?.matches?.length > 0 &&
               !data[0].matches.some(
                 (m: any) => phase === "All" || phase === m.phase,
               ) && <p>No provider matches for this filter.</p>}
@@ -933,7 +952,11 @@ function App() {
                 Device push unavailable until the server has VAPID credentials.
               </p>
             )}
-            Browser push · Timing depends on your device
+            <p>
+              Use a regular browser window for push alerts. Private browsing may
+              block registration. Lock-screen visibility depends on your device
+              settings.
+            </p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -961,7 +984,26 @@ function App() {
                     );
                   const manager = (await navigator.serviceWorker.ready)
                     .pushManager;
-                  const sub = await manager.getSubscription();
+                  let sub = await manager.getSubscription();
+                  if (
+                    sub &&
+                    f.mode.value !== "Off" &&
+                    sub.options.applicationServerKey
+                  ) {
+                    const active = btoa(
+                      String.fromCharCode(
+                        ...new Uint8Array(sub.options.applicationServerKey),
+                      ),
+                    )
+                      .replaceAll("+", "-")
+                      .replaceAll("/", "_")
+                      .replace(/=+$/, "");
+                    if (active !== key) {
+                      await api("push", { endpoint: sub.endpoint }, "DELETE");
+                      await sub.unsubscribe();
+                      sub = null;
+                    }
+                  }
                   if (f.mode.value === "Off") {
                     if (sub) {
                       await api("push", { endpoint: sub.endpoint }, "DELETE");
@@ -977,7 +1019,7 @@ function App() {
                         })
                         .catch(() => {
                           throw Error(
-                            "Push registration failed. Check browser and device notification settings, then try again.",
+                            "Push registration failed. Try a regular browser window and check device notification settings.",
                           );
                         }));
                     await api("push", {
@@ -986,7 +1028,11 @@ function App() {
                       team: f.team.value,
                     });
                   }
-                  msg("Alerts updated");
+                  msg(
+                    f.mode.value === "Off"
+                      ? "Alerts turned off for this device"
+                      : "Demo match alerts saved for this device",
+                  );
                 });
               }}
             >

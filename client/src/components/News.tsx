@@ -16,7 +16,11 @@ const date = (n: number) =>
     hour: "numeric",
     minute: "2-digit",
   }) + " IST";
-export function News({ open }: { open: (match: { file: string }) => void }) {
+export function RecordedResults({
+  open,
+}: {
+  open: (match: { file: string }) => void;
+}) {
   const [results, storeResults] = useState<any[]>([]);
   useEffect(() => {
     let current = true;
@@ -29,6 +33,33 @@ export function News({ open }: { open: (match: { file: string }) => void }) {
       current = false;
     };
   }, []);
+  return (
+    <>
+      {!!results.length && (
+        <section aria-label="Archived results">
+          <h2>From the match archive</h2>
+          <p>
+            Recorded results from{" "}
+            <a style={{ display: "inline" }} href="https://cricsheet.org/">
+              Cricsheet
+            </a>{" "}
+            · Open a scorecard for the innings breakdown.
+          </p>
+          {results.map((m) => (
+            <button key={m.file} className="list" onClick={() => open(m)}>
+              <small>
+                {m.date} · {m.series}
+              </small>
+              <b>{m.teams.join(" vs ")}</b>
+              <span>{m.result}</span>
+            </button>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+export function News({ open }: { open: (match: { file: string }) => void }) {
   const [feed, set] = useState<Feed>(),
     [error, fail] = useState(false),
     [query, search] = useState("");
@@ -128,27 +159,7 @@ export function News({ open }: { open: (match: { file: string }) => void }) {
       >
         BBC Sport cricket ↗
       </a>
-      {!!results.length && (
-        <section aria-label="Archived results">
-          <h2>From the match archive</h2>
-          <p>
-            Recorded results from{" "}
-            <a style={{ display: "inline" }} href="https://cricsheet.org/">
-              Cricsheet
-            </a>{" "}
-            · Open a scorecard for the innings breakdown.
-          </p>
-          {results.map((m) => (
-            <button key={m.file} className="list" onClick={() => open(m)}>
-              <small>
-                {m.date} · {m.series}
-              </small>
-              <b>{m.teams.join(" vs ")}</b>
-              <span>{m.result}</span>
-            </button>
-          ))}
-        </section>
-      )}
+      <RecordedResults open={open} />
     </article>
   );
 }

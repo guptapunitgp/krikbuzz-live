@@ -30,7 +30,7 @@ export async function model(
           contents: image ? [{ text: prompt }, { inlineData: image }] : prompt,
           config: {
             responseMimeType: "application/json",
-            abortSignal: AbortSignal.timeout(9000),
+            abortSignal: AbortSignal.timeout(image ? 22000 : 9000),
           },
         });
         return JSON.parse(result.text!);
