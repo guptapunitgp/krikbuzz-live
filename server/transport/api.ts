@@ -1,4 +1,5 @@
-import { enabled as newsEnabled } from "../integrations/news";
+import { newsId, useIndex, enabled as newsEnabled } from "../integrations/news";
+import { unpack } from "../cricket/archive";
 import { forecast, upcoming, realPick } from "../cricket/forecast";
 import { makeCall } from "../cricket/calls";
 import { prepareMedia, reviewMedia } from "../integrations/media";
@@ -78,18 +79,15 @@ export function api(count = () => 0, check = moderate) {
   accounts(app);
   app.get("/api/news", async (_, res) => {
     const data = newsEnabled()
-      ? await db("news").findOne({ _id: "bbc-cricket" })
+      ? await db("news").findOne({ _id: newsId() })
       : null;
-    res
-      .set("Cache-Control", "no-store")
-      .json({
-        items: data?.items || [],
-        checked: data?.checked || null,
-        delayed:
-          !!data?.failed ||
-          !data?.checked ||
-          Date.now() - data.checked > 3660000,
-      });
+    res.set("Cache-Control", "no-store").json({
+      source: useIndex() ? "GDELT" : "BBC Sport",
+      items: data?.items || [],
+      checked: data?.checked || null,
+      delayed:
+        !!data?.failed || !data?.checked || Date.now() - data.checked > 3660000,
+    });
   });
   app.get("/api/services", async (_, res) => {
     const budget = await remaining(),
@@ -363,7 +361,7 @@ export function api(count = () => 0, check = moderate) {
     res.json(
       await db("archive")
         .find(q ? { search: { $regex: q } } : {}, {
-          projection: { innings: 0, search: 0, people: 0, info: 0 },
+          projection: { packed: 0, innings: 0, search: 0, people: 0, info: 0 },
         })
         .sort({ date: -1, file: 1 })
         .skip(page * 15)
@@ -377,7 +375,7 @@ export function api(count = () => 0, check = moderate) {
       .regex(/^\d+\.json$/)
       .parse(req.params.file);
     const index = z.int().min(0).max(30).parse(req.body?.index);
-    const m = await db("archive").findOne({ file });
+    const m = unpack(await db("archive").findOne({ file }));
     if (!m?.innings[index]) return res.sendStatus(404);
     if (m.reports?.[index]) return res.json(m.reports[index]);
     const verified = inningsAnalysis(m.innings[index]);
@@ -397,7 +395,7 @@ export function api(count = () => 0, check = moderate) {
     );
   });
   app.get("/api/archive/:file", async (req, res) =>
-    res.json(await db("archive").findOne({ file: req.params.file })),
+    res.json(unpack(await db("archive").findOne({ file: req.params.file }))),
   );
   app.get("/api/form-guide", async (req, res) =>
     res.json(await forecast(req.query)),

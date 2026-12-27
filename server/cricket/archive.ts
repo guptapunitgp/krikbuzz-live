@@ -4,22 +4,26 @@ import { enqueue } from "../infra/db";
 import { z } from "zod";
 import AdmZip from "adm-zip";
 import { db, env, limit } from "../infra/db";
-export async function ingest(path: string) {
+import { deflateSync, inflateSync } from "node:zlib";
+export function unpack(row: any) {
+  if (!row?.packed) return row;
+  const { packed, ...summary } = row;
+  const data = Buffer.isBuffer(packed) ? packed : packed.buffer;
+  return {
+    ...summary,
+    ...JSON.parse(inflateSync(data, { maxOutputLength: 16000000 }).toString()),
+  };
+}
+export function* archiveRows(path: string, compact = false) {
   const zip = new AdmZip(path),
     cut = new Date();
   cut.setUTCFullYear(cut.getUTCFullYear() - 6);
   const from = cut.toISOString().slice(0, 10),
     today = new Date().toISOString().slice(0, 10);
-  const lines = zip.readAsText("README.txt").split("\n");
-  const ids = new Set(
-    lines
-      .filter((l) => l.slice(0, 10) >= from && l.slice(0, 10) <= today)
-      .map((l) => l.split(" - ")[4] + ".json"),
-  );
-  let n = 0;
+
   for (const entry of zip.getEntries()) {
     const file = entry.entryName;
-    if (!/^\d+\.json$/.test(file) || (ids.size && !ids.has(file))) continue;
+    if (!/^\d+\.json$/.test(file)) continue;
     const { info, innings } = JSON.parse(entry.getData().toString());
     const date = info.dates[0];
     if (date < from || date > today) continue;
@@ -42,22 +46,31 @@ export async function ingest(path: string) {
     ]
       .join(" ")
       .toLowerCase();
+    yield {
+      file,
+      date,
+      series,
+      teams,
+      result,
+      format: info.match_type,
+      ...digest(info, innings),
+      search,
+      ...(compact
+        ? {
+            packed: deflateSync(JSON.stringify({ info, innings }), {
+              level: 6,
+            }),
+          }
+        : { info, innings }),
+    };
+  }
+}
+export async function ingest(path: string) {
+  let n = 0;
+  for (const row of archiveRows(path)) {
     await db("archive").updateOne(
-      { file },
-      {
-        $set: {
-          file,
-          date,
-          series,
-          teams,
-          result,
-          format: info.match_type,
-          info,
-          ...digest(info, innings),
-          search,
-          innings,
-        },
-      },
+      { file: row.file },
+      { $set: row, $unset: { packed: 1 } },
       { upsert: true },
     );
     if (++n % 1000 === 0) console.log("Imported so far", n);

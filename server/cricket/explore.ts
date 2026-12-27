@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { db } from "../infra/db";
+import { db,env } from "../infra/db";
 import { standings } from "../../packages/shared/cricket";
 const filter = z.object({
   group: z
@@ -27,11 +27,11 @@ let snapshot: Promise<any[]> | undefined,
   expires = 0;
 export async function catalog() {
   if (!snapshot || Date.now() > expires) {
-    expires = Date.now() + 300000;
+    expires = Date.now() + (env.RENDER ? 3600000 : 300000);
     snapshot = db("archive")
       .find(
         { scores: { $exists: true } },
-        { projection: { _id: 0, info: 0, "innings.overs": 0 } },
+        { projection: { _id: 0, packed: 0, info: 0, "innings.overs": 0 } },
       )
       .sort({ date: -1, file: 1 })
       .toArray()

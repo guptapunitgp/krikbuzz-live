@@ -54,6 +54,7 @@ export async function connect() {
   await db("chat").createIndex({ matchId: 1, time: -1 });
   await db("jobs").createIndex({ due: 1 });
   await db("archive").createIndex({ date: -1, series: 1 });
+  await db("archive").createIndex({ date: -1, file: 1 });
   await db("state").updateOne(
     { key: "demo" },
     { $setOnInsert: { seq: 0, due: 0 } },

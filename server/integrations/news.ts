@@ -1,8 +1,47 @@
 import { XMLParser } from "fast-xml-parser";
 import { db, env, log } from "../infra/db";
-const id = { _id: "bbc-cricket" };
+export const useIndex = () =>
+  !!env.RENDER && env.BBC_NEWS_ENABLED !== "true" && env.KRIKBUZZ_LOCAL !== "1";
+export const newsId = () => (useIndex() ? "gdelt-cricket" : "bbc-cricket");
+export function indexedArticles(json: any) {
+  const seen = new Set<string>();
+  const items = (Array.isArray(json?.articles) ? json.articles : [])
+    .flatMap((x: any) => {
+      try {
+        const u = new URL(x.url);
+        if (
+          u.protocol !== "https:" ||
+          u.username ||
+          u.password ||
+          u.port ||
+          seen.has(u.href) ||
+          typeof x.title !== "string" ||
+          !/(cricket|bcci|ipl|icc|odi|t20|ashes|ranji|wicket)/i.test(
+            x.title + " " + u.pathname,
+          )
+        )
+          return [];
+        const published = Date.parse(
+          String(x.seendate).replace(
+            /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
+            "$1-$2-$3T$4:$5:$6Z",
+          ),
+        );
+        if (!Number.isFinite(published) || !x.title.trim()) return [];
+        seen.add(u.href);
+        return [
+          { url: u.href, title: x.title.trim().slice(0, 250), published },
+        ];
+      } catch {
+        return [];
+      }
+    })
+    .slice(0, 40);
+  if (!items.length) throw Error("No article links");
+  return items;
+}
 export const enabled = () =>
-  env.KRIKBUZZ_LOCAL === "1" || env.BBC_NEWS_ENABLED === "true";
+  env.KRIKBUZZ_LOCAL === "1" || env.BBC_NEWS_ENABLED === "true" || !!env.RENDER;
 export function headlines(xml: string) {
   if (xml.length > 1500000 || /<!DOCTYPE/i.test(xml))
     throw Error("Unexpected RSS");
@@ -37,6 +76,7 @@ export function headlines(xml: string) {
   return rows;
 }
 export async function refreshNews(now = Date.now()) {
+  const id = { _id: newsId() };
   const news = db("news");
   await news.updateOne(id, { $setOnInsert: { due: 0 } }, { upsert: true });
   // Claim the refresh across API replicas. A failed or interrupted check retries in five minutes.
@@ -47,11 +87,15 @@ export async function refreshNews(now = Date.now()) {
   if (!claim) return;
   try {
     const response = await fetch(
-      "https://feeds.bbci.co.uk/sport/cricket/rss.xml",
-      { signal: AbortSignal.timeout(10000), redirect: "error" },
+      useIndex()
+        ? "https://api.gdeltproject.org/api/v2/doc/doc?query=cricket%20sourcelang%3Aenglish&mode=artlist&maxrecords=75&format=json&sort=datedesc&timespan=48h"
+        : "https://feeds.bbci.co.uk/sport/cricket/rss.xml",
+      { signal: AbortSignal.timeout(30000), redirect: "error" },
     );
     if (!response.ok) throw Error("Feed unavailable");
-    const items = headlines(await response.text());
+    const items = useIndex()
+      ? indexedArticles(await response.json())
+      : headlines(await response.text());
     await news.updateOne(
       { ...id, attempt: now },
       { $set: { items, checked: now, due: now + 3600000, failed: false } },

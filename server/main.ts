@@ -1,3 +1,4 @@
+import { configurePush } from "./integrations/pushConfig";
 import { startNews } from "./integrations/news";
 import { heartbeat, incident } from "./infra/operations";
 import { real } from "./cricket/archive";
@@ -23,12 +24,13 @@ if (process.argv.includes("--seed")) {
   );
   process.exit();
 }
+await configurePush();
 const role = env.ROLE || "all";
 let room: Awaited<ReturnType<typeof hub>> | undefined;
 const server = createServer(api(() => room?.peers.size || 0));
 if (["all", "api"].includes(role)) {
   room = await hub(server);
-  server.once('listening',startNews);
+  server.once("listening", startNews);
   const port = Number(env.PORT || 4100);
   server.once("error", (err: NodeJS.ErrnoException) => {
     log.error(

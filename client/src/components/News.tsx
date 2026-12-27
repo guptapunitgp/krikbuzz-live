@@ -2,6 +2,7 @@ import { apiOrigin } from "../services/origin";
 import { useEffect, useState } from "react";
 import "../styles/news.css";
 type Feed = {
+  source?: string;
   items: { url: string; title: string; published: number }[];
   checked: number | null;
   delayed: boolean;
@@ -55,7 +56,7 @@ export function News() {
   return (
     <article className="cricket-news">
       <h2>Latest cricket news</h2>
-      <p>BBC Sport · Checked hourly</p>
+      <p>{feed?.source || "Cricket headlines"} · Hourly updates while online</p>
       <div role="status">
         {feed?.checked ? (
           <>
@@ -92,7 +93,8 @@ export function News() {
               rel="noopener noreferrer"
             >
               <time dateTime={new Date(x.published).toISOString()}>
-                {date(x.published)}
+                {feed?.source === "GDELT" && "Indexed "}
+                {date(x.published)} · {new URL(x.url).hostname}
               </time>
               <strong>{x.title} ↗</strong>
             </a>
