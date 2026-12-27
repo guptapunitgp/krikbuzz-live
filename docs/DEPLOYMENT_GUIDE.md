@@ -2,7 +2,7 @@
 
 ## Vercel frontend and Render backend
 
-The [public frontend](https://krikbuzz-live-nine-beta.vercel.app) serves archive recaps and official links until the backend is connected. Chrome verified HTTP 200, playback and channel links. This was a static CLI upload. Git pushes do not automatically replace it.
+The [public frontend](https://krikbuzz-live-nine-beta.vercel.app) connects to the [Render backend](https://krikbuzz-live-api-8e96.onrender.com/api/health). Chrome verified HTTP 200, playback and channel links. This was a static CLI upload. Git pushes do not automatically replace it.
 
 1. Grant the Render GitHub app access to the private repository and [open the Render blueprint](https://render.com/deploy?repo=https://github.com/guptapunitgp/krikbuzz-live). Verify a single free Docker service and no payment method. Stop if billing is required.
 2. Enter MONGO_URI privately using a dedicated free MongoDB replica set with sufficient capacity. Permit the service outbound addresses. The blueprint generates JWT_SECRET and sets ORIGIN to the exact Vercel address. Keep optional service secrets on Render only. A new database needs a separate archive import. Check capacity first.
@@ -11,6 +11,12 @@ The [public frontend](https://krikbuzz-live-nine-beta.vercel.app) serves archive
 5. Validate sign-in and a WebSocket upgrade to /ws from the deployed frontend, delivery recovery and profile persistence after restart. For local split testing set TEST_SPLIT=1 and run node tests/browser/workflows.mjs. Ports 4200 and 4201 must be available.
 
  [Render free services](https://render.com/docs/free) can spin down after 15 minutes without inbound traffic. [Railway free hosting](https://docs.railway.com/pricing) is intended for apps that can sleep. The local Railway sign-in failed. No persistent zero-cost public database, Redis service and uninterrupted compute allocation were verified. Avoid paid plans and keep-alive workarounds.
+
+## Production archive
+
+Run `node --import tsx scripts/compact.ts prepare .local/all.zip` from the repo root to generate the local BSON package from trusted Cricsheet JSON. Review the count and storage estimate before writing. The script accepts a MongoDB SRV destination from MONGO_URI. With the intended database selected, use the same command with `upload` in place of `prepare .local/all.zip` to insert missing files. Existing records are preserved. The upload checks compressed payload hashes against the local package. Use `verify` to repeat the readback independently. Check available space across the whole cluster first. The script checks the selected database only. The Render catalogue can cache results for an hour.
+
+On Render, when no explicit VAPID keys are provided, the app generates a pair and encrypts it in MongoDB using a key derived from JWT_SECRET. Preserve the secret across restarts. Plan key migration and device resubscription before rotating it. The public HTTPS frontend is the default push contact. Production uses GDELT article links when BBC syndication is disabled. Updates depend on the service being awake and the source responding.
 
 ## Windows development
 

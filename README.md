@@ -13,7 +13,7 @@ Krikbuzz Live brings the score, delivery history, match questions and fan partic
 3. **Explain the chase.** Show the scorecard, recent overs and required rate together. Ask the Match answers supported questions using recorded innings facts.
 4. **Let fans rejoin fairly.** Check predictions against the server’s match state, settle them from recorded outcomes and keep moderated chat alongside the action.
 
-**What works today.** In two local tests, 50 clients received all 12 expected deliveries each, including 20 clients that reconnected. The live experience uses a simulation called `demo`. The historical archive uses [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). [Vercel](https://krikbuzz-live-nine-beta.vercel.app) currently serves archive recaps and official links. Public backend deployment, authorized live coverage and the time real fans need to catch up remain unverified.
+**What works today.** In two local tests, 50 clients received all 12 expected deliveries each, including 20 clients that reconnected. The live experience uses a simulation called `demo`. The historical archive uses [Cricsheet](https://cricsheet.org/downloads/) under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). The [Vercel app](https://krikbuzz-live-nine-beta.vercel.app) connects to the [Render API](https://krikbuzz-live-api-8e96.onrender.com/api/health). The public archive contains 13,357 matches. See the [deployment audit](docs/DEPLOYMENT_AUDIT.md). Authorized real-time coverage and the time fans need to catch up remain unverified.
 
 ## Where we go next
 
